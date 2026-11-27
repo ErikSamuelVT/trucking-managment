@@ -170,7 +170,7 @@ const NAV_ITEMS: NavItem[] = [
     label: "Nómina",
     href: "/nominas",
     icon: IconoNominas,
-    disponible: false,
+    disponible: true,
   },
   {
     label: "Estadísticas",

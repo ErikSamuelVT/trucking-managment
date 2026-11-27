@@ -5,13 +5,24 @@ import { cn } from "@/lib/utils/cn";
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
+  labelClassName?: string;
   error?: string;
   hint?: string;
   containerClassName?: string;
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-  { className, containerClassName, id, label, error, hint, required, ...props },
+  {
+    className,
+    containerClassName,
+    labelClassName,
+    id,
+    label,
+    error,
+    hint,
+    required,
+    ...props
+  },
   ref,
 ) {
   const generatedId = useId();
@@ -44,7 +55,13 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   return (
     <div className={cn("flex flex-col gap-1.5", containerClassName)}>
       {label ? (
-        <label htmlFor={inputId} className="text-sm font-medium text-slate-700">
+        <label
+          htmlFor={inputId}
+          className={cn(
+            "text-sm text-slate-700",
+            labelClassName ?? "font-medium",
+          )}
+        >
           {label}
           {required ? <span className="ml-0.5 text-red-600">*</span> : null}
         </label>
