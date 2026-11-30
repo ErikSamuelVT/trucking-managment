@@ -692,7 +692,7 @@ La sección Bitácora hereda estrictamente la plantilla maestra definida en las 
 
 ## 1. Descripción
 
-Permite generar resúmenes o mensajes de nómina basados en un rango de fechas, filtrando los viajes registrados en la sección Bitácora de viajes.
+Permite generar resúmenes o mensajes de nómina basados en un rango de fechas, filtrando los viajes registrados en la sección Bitácora de viajes. La nómina se calcula al momento mediante una función RPC y no se persiste en la base de datos. Incluye los viajes históricos aunque su operador ya no exista en el catálogo, usando los snapshots de la bitácora.
 
 ## 2. Requisitos Funcionales (RF)
 
@@ -701,7 +701,11 @@ Permite generar resúmenes o mensajes de nómina basados en un rango de fechas, 
 - **RF-6.2 (Vista Previa en Textarea):**
   - El resultado del filtrado debe mostrarse en un campo de texto (`textarea`) formateado como un mensaje estructurado (ej. desglose por operador, destino y total de viajes en el periodo) optimizado para WhatsApp.
 - **RF-6.3 (Acción de Copiado):**
-  -El usuario debe contar con un botón o mecanismo (ej. "Copiar al portapapeles") para copiar de forma rápida el texto generado en el `textarea`.
+  - El usuario debe contar con un botón o mecanismo (ej. "Copiar al portapapeles") para copiar de forma rápida el texto generado en el `textarea`.
+- **RF-6.4 (Cálculo de Tarifas A/B):**
+  - Para destinos que contienen la palabra `"refrigerado"` (sin distinguir mayúsculas ni acentos), el reporte debe validar el número de tiros de cada viaje y asignar la tarifa `A` cuando sea menor o igual a 2, o la tarifa `B` cuando sea mayor a 2.
+- **RF-6.5 (Actualización en Tiempo Real):**
+  - Mientras exista un rango de fechas activo, los cambios en `bitacora_viajes` deben regenerar el texto con un *debounce* local de aproximadamente 500 ms.
 
 ## 3. Estructura de Datos y Formulario (Filtro)
 
@@ -714,18 +718,20 @@ Permite generar resúmenes o mensajes de nómina basados en un rango de fechas, 
 
 ```
 Buen día, esta es la nómina de la semana
-Del 10 al 19 de octubre del 2026.
+Del 10 al 19 de octubre del 2026
 
-Gerardo Santiago: 1 Celaya
+*Gerardo Santiago:* 1 Celaya
 - Lunes Celaya
 
-Julio Soriano: 1 Tlapa
+*Julio Soriano:* 1 Celaya, 1 Tlapa
+- Domingo Celaya
 - Lunes Tlapa
 
-Virgilio Gijon: 1 Tlapa
-- Lunes Tlapa
+*Juan Perez:* 2 Refrigerados
+- Martes 2 tiros / Tarifa A
+- Jueves 3 tiros / Tarifa B - C
 
-Total de viajes en el periodo: 3"
+Total de viajes: 5
 ```
 
 ## 5. Reglas de Validación y Negocio (RN)
@@ -736,8 +742,38 @@ Total de viajes en el periodo: 3"
   - Si el usuario no ha seleccionado un rango de fechas válido, el campo `textarea` debe mostrar por defecto el texto: `"No se ha seleccionado un rango de fechas"`.
 - **RN-6.3 (Acción de Copiar):**
   - Al activar la acción de copiado, el contenido actual del `textarea` debe transferirse al portapapeles del dispositivo.
+- **RN-6.4 (Formato exacto del texto):**
+  - La primera línea siempre es `Buen día, esta es la nómina de la semana`.
+  - La segunda línea contiene el rango inclusivo, sin punto final: `Del 10 de octubre del 2026` (mismo día), `Del 10 al 19 de octubre del 2026` (mismo mes), `Del 27 de octubre al 3 de noviembre del 2026` (mismo año) o `Del 28 de diciembre del 2026 al 3 de enero del 2027` (entre años).
+  - Los operadores se ordenan alfabéticamente y se muestran con inicial mayúscula por palabra. El nombre y los dos puntos se envuelven entre asteriscos simples para que WhatsApp los muestre en negritas: `*Alejandro Martinez:* 1 Celaya, 1 Explanada`.
+  - El resumen del operador cuenta sus viajes por destino. Los destinos que contienen `"refrigerado"` se agrupan como `1 Refrigerado` o `N Refrigerados`; los demás se muestran por nombre. Los grupos se ordenan por cantidad descendente y, en empate, alfabéticamente.
+  - Los detalles se agrupan por día de la semana en orden `Domingo`, `Lunes`, `Martes`, `Miércoles`, `Jueves`, `Viernes`, `Sábado`; dentro del mismo día se ordenan por fecha ascendente y se repite la línea por cada viaje idéntico.
+  - Para viajes a destinos que contienen `"refrigerado"`: `- Martes 2 tiros / Tarifa A` o `- Jueves 3 tiros / Tarifa B`. La tarifa es `A` para 1 o 2 tiros y `B` para 3 o más. Si el destino es exactamente `Refrigerado C`, se añade el sufijo ` - C`.
+  - Para viajes a destinos normales: `- Lunes Celaya`.
+  - La última línea es `Total de viajes: N`, contando todos los viajes del periodo.
+- **RN-6.5 (Rango válido):**
+  - Si `fecha_final` es anterior a `fecha_inicio`, el sistema impide generar el reporte y muestra únicamente una notificación/alerta. No debe mostrarse un mensaje de error en texto rojo debajo del input `Fecha final`.
+- **RN-6.6 (Rango sin viajes):**
+  - Si el rango es válido pero no hay viajes, se muestra el encabezado con el periodo y `Total de viajes: 0`, sin bloques de operadores.
+- **RN-6.7 (Snapshots históricos):**
+  - Se incluyen los viajes históricos cuyo operador ya no exista en el catálogo, usando el snapshot de texto de `bitacora_viajes`.
+- **RN-6.8 (Actualización en tiempo real):**
+  - Mientras exista un rango activo, los cambios en `bitacora_viajes` regeneran la nómina con un *debounce* local de 500 ms.
+- **RN-6.9 (Copiado y respaldo):**
+  - El copiado usa la Clipboard API cuando está disponible. Si no está disponible o falla, se usa un `textarea` temporal con `document.execCommand("copy")`. La interfaz confirma visualmente el copiado. El texto copiado conserva el formato exacto, incluidos los asteriscos de negritas del operador.
 
-## 6. Criterios de Aceptación (BDD / Gherkin)
+## 6. Interfaz y comportamiento responsive
+
+La sección Nóminas hereda la plantilla maestra de los módulos anteriores:
+
+- **Título:** `Nóminas` se oculta en pantallas menores a `md`.
+- **Controles superiores:** las fechas de inicio y final, el botón `Generar nómina` y el botón `Copiar` se apilan en columna al 100% del ancho en móvil; desde `md` se alinean horizontalmente a la derecha.
+- **Etiquetas de fechas:** `Fecha de inicio` y `Fecha final` se muestran sin asteriscos y con tipografía en seminegrita (`font-semibold`).
+- **Panel:** una tarjeta limpia contiene el formulario y la vista previa; los botones usan el mismo estilo sólido principal de los catálogos.
+- **Vista previa:** `textarea` de solo lectura con alto inicial responsive de `45vh`, mínimo de `255px` y máximo de `450px`, sin redimensionado manual. El scroll interno aparece únicamente cuando el texto generado excede ese alto.
+- **Copiado:** el botón `Copiar` permanece deshabilitado hasta que se genere un reporte con un rango válido; al copiar muestra `Copiado` y una notificación de éxito.
+
+## 7. Criterios de Aceptación (BDD / Gherkin)
 
 ### Escenario 1: Estado por defecto sin rango de fechas seleccionado
 
@@ -763,6 +799,27 @@ Total de viajes en el periodo: 3"
 - **Dado** que el `textarea` muestra un resumen de nómina generado correctamente a partir de un rango de fechas
 - **Cuando** el usuario hace clic en el botón de copiar (ej. "Copiar al portapapeles")
 - **Entonces** el contenido del mensaje se copia exitosamente al portapapeles del usuario para su uso en WhatsApp
+
+### Escenario 5: Viaje a destino refrigerado con tarifa
+
+- **Dado** que el periodo contiene viajes a destinos que incluyen la palabra `"refrigerado"`
+- **Cuando** el sistema genera la nómina
+- **Entonces** cada viaje refrigerado muestra su número de tiros y la tarifa `A` (1 o 2 tiros) o `B` (3 o más)
+- **Y** si el destino es exactamente `Refrigerado C`, el detalle termina con ` - C`
+
+### Escenario 6: Rango válido sin viajes
+
+- **Dado** que el usuario selecciona un rango de fechas válido
+- **Y** no existen viajes en ese periodo
+- **Cuando** genera la nómina
+- **Entonces** el `textarea` muestra el encabezado del periodo y `Total de viajes: 0`
+
+### Escenario 7: Fechas invertidas
+
+- **Dado** que el usuario selecciona una fecha final anterior a la fecha de inicio
+- **Cuando** intenta generar la nómina
+- **Entonces** el sistema impide la generación y muestra únicamente una notificación/alerta
+- **Y** no muestra un mensaje de error en texto rojo debajo del input `Fecha final`
 
 ---
 

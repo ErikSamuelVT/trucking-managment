@@ -112,6 +112,7 @@ trucking-managment/
 │  │  ├─ destinos/                   # misma anatomía
 │  │  ├─ bitacora/                   # misma anatomía + lógica de número de tiros
 │  │  ├─ nominas/
+│  │  │  ├─ components/, actions/, schemas/, services/, hooks/
 │  │  │  └─ lib/{generar-nomina.ts, plantilla.ts}
 │  │  └─ estadisticas/
 │  │     ├─ components/
@@ -160,13 +161,14 @@ trucking-managment/
 | `0006_bitacora_viajes.sql` | tabla con snapshots, índices y CHECK condicional de tiros | 0003–0005 |
 | `0007_estadisticas_snapshot.sql` | fila única con `payload jsonb` | 0006 (semántica) |
 | `0008_indexes.sql` | índices complementarios de estadísticas | 0006–0007 |
-| `0009_functions.sql` | normalización, validaciones, recálculo, nómina | 0006–0007 |
+| `0009_functions.sql` | normalización, validaciones y recálculo | 0006–0007 |
 | `0010_rls_policies.sql` | políticas de acceso | todas |
 | `0011_realtime.sql` | publicación de las 5 tablas operativas | todas |
 | `0012_operadores_delete_real.sql` | elimina `activo` de operadores y habilita el `DELETE` real | 0003 |
 | `0013_unidades_realtime.sql` | publica `unidades` en Realtime tras crear la tabla | 0004, 0011 |
 | `0014_destinos_realtime.sql` | publica `destinos` en Realtime tras crear la tabla | 0005, 0011 |
 | `0015_bitacora_realtime.sql` | publica `bitacora_viajes` en Realtime tras crear la tabla | 0006, 0011 |
+| `0016_nomina_rpc.sql` | función `fn_resumen_nomina` para el cálculo de nóminas sin persistencia | 0006, 0015 |
 
 Los catálogos (`operadores`, `unidades`, `destinos`) no dependen entre sí y pueden crearse en paralelo. `bitacora_viajes` guarda snapshots de texto de los tres catálogos y no tiene llaves foráneas hacia ellos; `cuentas` es independiente de todo el resto del modelo.
 
@@ -359,34 +361,57 @@ No se contempla modo offline/PWA. Si se requiriera, sería una fase adicional co
 
 ```txt
 Buen día, esta es la nómina de la semana
-Del 10 al 19 de octubre del 2026.
+Del 10 al 19 de octubre del 2026
 
-Gerardo Santiago: 1 Celaya
+*Gerardo Santiago:* 1 Celaya
 - Lunes Celaya
 
-Julio Soriano: 1 Tlapa
-- Lunes Tlapa (2)
+*Julio Soriano:* 1 Celaya, 1 Tlapa
+- Domingo Celaya
+- Lunes Tlapa
 
-Total de viajes en el periodo: 3
+*Juan Perez:* 2 Refrigerados
+- Martes 2 tiros / Tarifa A
+- Jueves 3 tiros / Tarifa B - C
+
+Total de viajes: 5
 ```
 
 ### 7.2 Reglas de formato
 
 - Rango inclusivo en ambas fechas; fechas en español, días capitalizados y meses en minúsculas.
-- Operadores ordenados alfabéticamente.
-- Destinos por cantidad descendente y luego alfabéticamente.
-- Días en orden cronológico.
-- Varios viajes del mismo operador al mismo destino el mismo día: `(n)`.
-- Si el destino requiere tiros: se anexa `(N tiros)` al detalle del día.
+- Encabezado sin punto final:
+  - mismo día: `Del 10 de octubre del 2026`;
+  - mismo mes: `Del 10 al 19 de octubre del 2026`;
+  - mismo año: `Del 27 de octubre al 3 de noviembre del 2026`;
+  - entre años: `Del 28 de diciembre del 2026 al 3 de enero del 2027`.
+- Operadores ordenados alfabéticamente y capitalizados. En cada bloque, el nombre y los dos puntos se envuelven en asteriscos simples para negritas de WhatsApp: `*Alejandro Martinez:* 1 Celaya, 1 Explanada`.
+- Resumen del operador por destino; los destinos con `"refrigerado"` se agrupan como `1 Refrigerado` o `N Refrigerados`; el resto por nombre. Orden: cantidad descendente y luego alfabético.
+- Detalles agrupados por día de la semana en orden `Domingo` a `Sábado`; dentro del mismo día, fecha ascendente y una línea por viaje.
+- Viajes a destinos refrigerados: `- <Día> <N> tiros / Tarifa <A|B>`, con tarifa `A` para 1–2 tiros y `B` para 3 o más. Si el destino es exactamente `Refrigerado C`, se añade ` - C`.
+- Viajes normales: `- <Día> <Destino>`.
+- Total final: `Total de viajes: N`, contando todos los viajes del periodo.
 - Se incluyen los viajes históricos cuyo operador ya no exista en el catálogo, usando el snapshot guardado en la bitácora.
+- Un rango válido sin viajes muestra el encabezado y `Total de viajes: 0`.
 - Estado inicial del `textarea`: `"No se ha seleccionado un rango de fechas"`.
 - Botón de copiado con confirmación visual y *fallback* para navegadores sin Clipboard API.
+- Si `fecha_final < fecha_inicio`, se rechaza con una notificación/alerta, sin mensaje de error debajo de `Fecha final`.
 
 ### 7.3 Implementación
 
-- Función SQL `fn_resumen_nomina(p_inicio date, p_fin date)` que devuelve operador, destino, fecha y conteo.
-- Formateo del texto en `modules/nominas/lib/generar-nomina.ts`.
+- Función SQL `fn_resumen_nomina(p_inicio date, p_fin date)` en `0016_nomina_rpc.sql`; devuelve operador, destino, fecha, número de tiros y conteo de viajes agrupados.
+- La función usa `security invoker` para respetar la RLS de `bitacora_viajes` con el JWT del usuario.
+- Formateo del texto en `modules/nominas/lib/{generar-nomina.ts, plantilla.ts}`.
 - Sin persistencia: se genera cada vez que se solicita.
+- Realtime sobre `bitacora_viajes` con *debounce* de 500 ms mientras hay un rango activo.
+- Copiado con Clipboard API y respaldo mediante `textarea` temporal + `document.execCommand("copy")`; el texto copiado conserva los asteriscos de negritas.
+- Validación de fechas con Zod en el cliente y en la Server Action. El rango invertido se registra como `formError` para mostrarse solo en la notificación, sin error de campo en `Fecha final`.
+
+### 7.4 Interfaz
+
+- Etiquetas `Fecha de inicio` y `Fecha final` sin asteriscos y con `font-semibold`.
+- `textarea` de vista previa con alto responsive de `45vh`, mínimo `255px`, máximo `450px`, sin redimensionado manual y scroll interno solo cuando el texto excede el alto.
+- Rango invertido: únicamente notificación/alerta; sin mensaje rojo bajo `Fecha final`.
 
 ---
 
@@ -414,7 +439,7 @@ Total de viajes en el periodo: 3
 | **1. Autenticación** | Tabla `cuentas`, hash bcrypt, registro, login, recuperación sin correo, JWT + cookie, middleware, RLS, `/api/sesion/token` | 0 | Escenarios 1–4 del Módulo 1 + recuperación con usuario inexistente |
 | **2. Catálogos** | Operadores, Unidades y Destinos: CRUD, validaciones, borrado real de los tres catálogos, Realtime, responsive | 1 | Gherkin de Módulos 2, 3 y 4 |
 | **3. Bitácora** | CRUD, selects dinámicos, campo condicional de tiros, snapshots históricos, Realtime | 2 | Escenarios 1–5 del Módulo 5 |
-| **4. Nóminas** | RPC de resumen, plantilla de texto, copiado, validación de fechas | 3 | Escenarios 1–4 del Módulo 6 |
+| **4. Nóminas** | RPC de resumen, tarifas A/B, plantilla de texto, copiado, validación de fechas, Realtime | 3 | Escenarios 1–7 del Módulo 6 |
 | **5. Estadísticas** | Snapshot, recálculo, KPIs, cuatro tablas, porcentajes, paginación, Realtime | 3 | Escenarios 1–2 del Módulo 7 |
 | **6. Cierre** | E2E Playwright, pruebas negativas de RLS, accesibilidad, despliegue | 1–5 | Suite completa en verde |
 
@@ -489,7 +514,7 @@ La arquitectura se mantiene dentro de los planes gratuitos con estas condiciones
   - ningún formulario o ruta menciona correo electrónico.
 - **Catálogos:** alta, consulta, edición, eliminación lógica con confirmación, validaciones de formato y unicidad.
 - **Bitácora:** selects precargados con "Seleccionar opción", campo de tiros condicional, edición y eliminación con confirmación.
-- **Nóminas:** estado inicial, generación por rango, validación de fechas obligatorias, copiado al portapapeles.
+- **Nóminas:** estado inicial, generación por rango, tarifas A/B, validación de fechas obligatorias y rango invertido, copiado al portapapeles y actualización Realtime con *debounce*.
 - **Estadísticas:** KPIs globales, desgloses con porcentaje de un decimal, paginación y actualización por Realtime.
 
 ---
