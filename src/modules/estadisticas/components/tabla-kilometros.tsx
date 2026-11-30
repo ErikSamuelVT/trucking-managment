@@ -1,0 +1,116 @@
+"use client";
+
+import { useState } from "react";
+
+import {
+  Card,
+  Pagination,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui";
+
+import { formatearKilometros, formatearNumero } from "../lib/formato";
+import type { EstadisticaKilometrosFila } from "../types";
+
+const FILAS_POR_PAGINA = 5;
+
+type TablaKilometrosProps = {
+  titulo: string;
+  descripcion: string;
+  columna: string;
+  filas: EstadisticaKilometrosFila[];
+  formatearEtiqueta: (etiqueta: string) => string;
+  mensajeVacio: string;
+};
+
+export function TablaKilometros({
+  titulo,
+  descripcion,
+  columna,
+  filas,
+  formatearEtiqueta,
+  mensajeVacio,
+}: TablaKilometrosProps) {
+  const [pagina, setPagina] = useState(1);
+
+  const total = filas.length;
+  const totalPaginas = Math.max(1, Math.ceil(total / FILAS_POR_PAGINA));
+  const paginaActual = Math.min(pagina, totalPaginas);
+  const inicio = (paginaActual - 1) * FILAS_POR_PAGINA;
+  const visibles = filas.slice(inicio, inicio + FILAS_POR_PAGINA);
+
+  return (
+    <Card className="flex flex-col p-5">
+      <div className="flex flex-col gap-1">
+        <h3 className="text-base leading-none font-semibold tracking-tight text-slate-900">
+          {titulo}
+        </h3>
+        <p className="text-sm text-slate-500">{descripcion}</p>
+      </div>
+
+      <div className="mt-4">
+        <Table containerClassName="min-h-[15rem]">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="hidden w-12 sm:table-cell">#</TableHead>
+              <TableHead>{columna}</TableHead>
+              <TableHead className="w-20 text-right whitespace-nowrap">
+                Viajes
+              </TableHead>
+              <TableHead className="w-32 text-right whitespace-nowrap">
+                Km recorridos
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {visibles.length === 0 ? (
+              <TableRow className="hover:bg-transparent">
+                <TableCell
+                  colSpan={4}
+                  className="py-8 text-center text-sm text-slate-500"
+                >
+                  {mensajeVacio}
+                </TableCell>
+              </TableRow>
+            ) : (
+              visibles.map((fila, indice) => (
+                <TableRow key={`${fila.etiqueta}-${inicio + indice}`}>
+                  <TableCell className="hidden text-slate-500 tabular-nums sm:table-cell">
+                    {inicio + indice + 1}
+                  </TableCell>
+                  <TableCell className="font-medium break-words text-slate-900">
+                    {formatearEtiqueta(fila.etiqueta)}
+                  </TableCell>
+                  <TableCell className="text-right text-slate-700 tabular-nums">
+                    {formatearNumero(fila.viajes)}
+                  </TableCell>
+                  <TableCell className="text-right text-slate-700 tabular-nums">
+                    {formatearKilometros(fila.km)}
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
+
+      <div className="mt-auto flex flex-col gap-3 border-t border-slate-200 pt-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-slate-500" aria-live="polite">
+          {`Mostrando ${visibles.length} de ${total} ${
+            total === 1 ? "registro" : "registros"
+          }`}
+        </p>
+        <Pagination
+          page={paginaActual}
+          totalPages={totalPaginas}
+          onPageChange={setPagina}
+          alwaysShow
+        />
+      </div>
+    </Card>
+  );
+}

@@ -27,7 +27,7 @@
 | Borrado de catálogos | Operadores, unidades y destinos: físico (`DELETE`). La bitácora conserva snapshots de texto del operador, la unidad y el destino, y no depende de su existencia |
 | Número de tiros | Obligatorio si el destino contiene la palabra "refrigerado" |
 | Nóminas | Cálculo al momento, sin persistencia |
-| Estadísticas | Snapshot único en base de datos, refresco perezoso al visitar |
+| Estadísticas | Cálculo dinámico por RPC, sin tabla de snapshot; caché local de 5 minutos |
 | KPIs de catálogos | Unidades, operadores y destinos registrados (sin estatus) |
 | Roles | Sin roles ni privilegios (datos compartidos por todos los usuarios autenticados) |
 
@@ -115,9 +115,8 @@ trucking-managment/
 │  │  │  ├─ components/, actions/, schemas/, services/, hooks/
 │  │  │  └─ lib/{generar-nomina.ts, plantilla.ts}
 │  │  └─ estadisticas/
-│  │     ├─ components/
-│  │     ├─ hooks/use-estadisticas.ts
-│  │     └─ services/estadisticas.service.ts
+│  │     ├─ components/, actions/, hooks/, lib/, services/
+│  │     └─ types.ts
 │  ├─ components/
 │  │  ├─ ui/                         # Button, Input, Select, Textarea, Dialog, Table,
 │  │  │                              # Card, Badge, Toast, Pagination, Skeleton
@@ -159,16 +158,17 @@ trucking-managment/
 | `0004_unidades.sql` | catálogo con borrado físico y único global por placas | — |
 | `0005_destinos.sql` | catálogo con borrado físico, único global y `requiere_tiros` generado | — |
 | `0006_bitacora_viajes.sql` | tabla con snapshots, índices y CHECK condicional de tiros | 0003–0005 |
-| `0007_estadisticas_snapshot.sql` | fila única con `payload jsonb` | 0006 (semántica) |
-| `0008_indexes.sql` | índices complementarios de estadísticas | 0006–0007 |
-| `0009_functions.sql` | normalización, validaciones y recálculo | 0006–0007 |
+| `0009_functions.sql` | normalización y validaciones | 0006 |
 | `0010_rls_policies.sql` | políticas de acceso | todas |
-| `0011_realtime.sql` | publicación de las 5 tablas operativas | todas |
+| `0011_realtime.sql` | publicación de las tablas operativas | todas |
 | `0012_operadores_delete_real.sql` | elimina `activo` de operadores y habilita el `DELETE` real | 0003 |
 | `0013_unidades_realtime.sql` | publica `unidades` en Realtime tras crear la tabla | 0004, 0011 |
 | `0014_destinos_realtime.sql` | publica `destinos` en Realtime tras crear la tabla | 0005, 0011 |
 | `0015_bitacora_realtime.sql` | publica `bitacora_viajes` en Realtime tras crear la tabla | 0006, 0011 |
 | `0016_nomina_rpc.sql` | función `fn_resumen_nomina` para el cálculo de nóminas sin persistencia | 0006, 0015 |
+| `0017_estadisticas_rpc.sql` | función `fn_estadisticas` con KPIs y cuatro desgloses dinámicos, sin persistencia | 0006 |
+| `0018_estadisticas_tiros_rpc.sql` | ajusta `fn_estadisticas` para excluir viajes sin tiros y recalcular sus porcentajes sobre el subconjunto | 0017 |
+| `0019_estadisticas_km_rpc.sql` | amplía `fn_estadisticas` con kilómetros por operador y por unidad usando `destinos.km`, sin persistencia | 0018 |
 
 Los catálogos (`operadores`, `unidades`, `destinos`) no dependen entre sí y pueden crearse en paralelo. `bitacora_viajes` guarda snapshots de texto de los tres catálogos y no tiene llaves foráneas hacia ellos; `cuentas` es independiente de todo el resto del modelo.
 
@@ -216,12 +216,8 @@ destino_id  text NOT NULL               -- snapshot del nombre del destino; sin 
 numero_tiros integer NULL               -- > 0 cuando aplica
 creado_en / actualizado_en
 
--- estadisticas_snapshot
-id smallint PK = 1                      -- fila única
-payload jsonb NOT NULL                  -- kpis + 4 desgloses
-obsoleto boolean NOT NULL DEFAULT true
-generado_en timestamptz
-version bigint NOT NULL DEFAULT 0
+-- Sin tabla de snapshot: fn_estadisticas() calcula KPIs y desgloses
+-- al momento desde bitacora_viajes y los catálogos vigentes.
 ```
 
 ### 4.3 Relaciones
@@ -231,7 +227,6 @@ cuentas                  (tabla aislada, sin relaciones)
 operadores               (catálogo independiente: la bitácora guarda su snapshot)
 unidades                 (catálogo independiente: la bitácora guarda su snapshot)
 destinos                 (catálogo independiente: la bitácora guarda su snapshot)
-estadisticas_snapshot    (agregado global, sin FK)
 ```
 
 ### 4.4 Índices
@@ -256,14 +251,14 @@ estadisticas_snapshot    (agregado global, sin FK)
   - si no lo contiene → debe ser `NULL`.
 - La misma regla se valida en Zod/Server Actions usando el destino seleccionado al momento de capturar o editar el viaje.
 - Trigger compartido `set_actualizado_en()`.
-- Triggers de sentencia que marcan el snapshot como obsoleto ante cambios en bitácora o catálogos.
+- Sin triggers de snapshot: las estadísticas se calculan al momento por RPC.
 - **Borrado de operadores, unidades y destinos:** la aplicación ejecuta `DELETE` físico. La bitácora no tiene FK hacia los catálogos; guarda snapshots de texto (`operador_id = "nombre apellido_paterno"`, `unidad_id = "placas"` y `destino_id = "destino"`) y el `numero_tiros` ya capturado, por lo que los viajes históricos permanecen intactos.
 - La regla de "refrigerado" se calcula en `requiere_tiros` con `translate` inmutable, sin depender de `unaccent` en una columna generada.
 
 ### 4.6 RLS
 
 - Habilitado en todas las tablas.
-- Catálogos, bitácora y snapshot: `select/insert/update/delete` solo para el rol `authenticated`.
+- Catálogos y bitácora: `select/insert/update/delete` solo para el rol `authenticated`.
 - `cuentas`: RLS habilitado **sin políticas**. Solo el cliente `service_role` (exclusivamente en Server Actions del módulo auth) puede leerla o escribirla. El navegador nunca la consulta.
 - Ningún acceso anónimo a datos de negocio.
 - Sin roles ni propietarios por fila: todos los usuarios autenticados comparten los datos de la flotilla, conforme a la especificación.
@@ -334,9 +329,9 @@ estadisticas_snapshot    (agregado global, sin FK)
 
 ## 6. Estrategia de sincronización Realtime
 
-**Objetivo:** que un cambio hecho en escritorio aparezca en móvil (y viceversa) sin recargar, para `operadores`, `unidades`, `destinos`, `bitacora_viajes` y `estadisticas_snapshot`.
+**Objetivo:** que un cambio hecho en escritorio aparezca en móvil (y viceversa) sin recargar, para `operadores`, `unidades`, `destinos` y `bitacora_viajes`.
 
-1. **Publicación:** agregar las cinco tablas operativas a `supabase_realtime` y usar `replica identity full` para recibir la fila completa en los eventos. `cuentas` no se publica.
+1. **Publicación:** agregar las cuatro tablas operativas (`operadores`, `unidades`, `destinos` y `bitacora_viajes`) a `supabase_realtime` y usar `replica identity full` para recibir la fila completa en los eventos. `cuentas` no se publica.
 2. **Cliente único:** `createBrowserClient` de `@supabase/ssr` como singleton para evitar múltiples conexiones WebSocket; tras inicializar, se aplica `realtime.setAuth(token)` con el JWT de sesión.
 3. **Hook genérico** `useRealtimeCollection({ table, initialData, filter })`:
    - se suscribe a `postgres_changes` con `event: '*'` y `schema: 'public'`;
@@ -347,7 +342,7 @@ estadisticas_snapshot    (agregado global, sin FK)
 6. **Borrado real de operadores, unidades y destinos:** llega como `DELETE` y la fila se retira del estado local. La bitácora no se modifica porque guarda sus propios snapshots de operador, unidad y destino.
 7. **Evitar duplicados:** claves por `id`; en altas optimistas se usa un id temporal y se reconcilia con el id real que llega por Realtime.
 8. **Nóminas:** escucha `bitacora_viajes` solo si el usuario tiene un rango activo y recalcula con *debounce* local (aprox. 500 ms).
-9. **Estadísticas:** escucha `estadisticas_snapshot`; al recibir un nuevo snapshot reemplaza el payload y muestra los KPIs actualizados.
+9. **Estadísticas:** escucha `bitacora_viajes`, `operadores`, `unidades` y `destinos` en un solo canal; con *debounce* de 500 ms invalida la caché local y recalcula los indicadores.
 10. **Seguridad:** Realtime respeta RLS; los clientes sin JWT válido no reciben eventos.
 11. **Multi-dispositivo:** cada dispositivo mantiene su propia sesión y su propio canal; no hay enrutamiento por dispositivo. La sincronización es por proyecto Supabase, con latencia típica menor a un segundo.
 
@@ -417,17 +412,44 @@ Total de viajes: 5
 
 ## 8. Estadísticas
 
-- Tabla única `estadisticas_snapshot` con `payload`, `obsoleto`, `generado_en` y `version`.
-- Los cambios en bitácora o catálogos marcan `obsoleto = true`; no recalculan de inmediato.
-- Al abrir la sección: se muestra el snapshot actual y, si está obsoleto, se ejecuta `fn_recalcular_estadisticas()` y se refresca la vista.
-- Botón "Actualizar" para forzar el recálculo.
-- **Contenido del payload:**
-  - KPIs: total de viajes, destinos, operadores y unidades registrados.
-  - Viajes por destino, por operador, por unidad y por número de tiros.
-  - Los viajes sin tiros se agrupan como "sin tiros".
-- Porcentajes calculados en SQL con un decimal; paginación en cliente porque el snapshot es pequeño.
-- Realtime sobre `estadisticas_snapshot` mantiene sincronizados todos los dispositivos.
-- Si el volumen crece, el recálculo puede moverse a `pg_cron` sin cambiar la interfaz.
+### 8.1 Cálculo y datos
+
+- Función `fn_estadisticas()` en `0017_estadisticas_rpc.sql`, ajustada por `0018_estadisticas_tiros_rpc.sql` y ampliada por `0019_estadisticas_km_rpc.sql`; `stable` y `security invoker` para respetar la RLS.
+- Devuelve un `jsonb` con:
+  - KPIs: `total_viajes` (bitácora), `total_destinos`, `total_operadores` y `total_unidades` (catálogos vigentes).
+  - `viajes_por_destino`, `viajes_por_operador`, `viajes_por_unidad` y `viajes_por_tiros`.
+  - `kilometros_por_operador` y `kilometros_por_unidad`, con `etiqueta`, `viajes` y `km`.
+  - Cada fila de viajes: `etiqueta`, `viajes` y `porcentaje` (numérico con un decimal).
+- Los desgloses de viajes usan los snapshots de la bitácora; incluyen catálogos eliminados.
+- `viajes_por_tiros` excluye los viajes sin tiros y calcula sus porcentajes sobre el total de viajes con tiros.
+- Destinos, operadores y unidades usan como denominador el total general de viajes; `0.0%` si el denominador es cero.
+- Los kilómetros se obtienen de `destinos.km` con `left join` por nombre normalizado; no hay snapshot en `bitacora_viajes`.
+- Si el destino ya no existe en el catálogo, el viaje cuenta en `viajes` pero aporta `0 km`.
+- El km de cada destino se redondea a entero antes de sumarse (`round(km)`), de modo que el total acumulado es entero.
+- Las tablas de kilómetros se ordenan por `km desc` y, en empate, por `etiqueta asc`.
+- No existe tabla de snapshot ni se persisten resúmenes.
+
+### 8.2 Caché y actualización
+
+- Caché en `localStorage` bajo `tc:estadisticas:v3` con vigencia de 5 minutos. La versión `v3` evita reutilizar payloads anteriores sin las tablas de kilómetros; `v2` había incorporado el filtro de tiros.
+- Primera visita: skeleton de carga. Visita con caché: se muestra de inmediato; si expiró, se refresca en segundo plano.
+- Botón `Actualizar` (ancho completo en móvil, a la derecha del título en escritorio) ignora la caché y notifica el resultado.
+- Realtime en un solo canal sobre `bitacora_viajes`, `operadores`, `unidades` y `destinos`, con *debounce* de 500 ms y reconexión con backoff.
+- Cualquier evento de Realtime o actualización manual invalida la caché antes de recalcular.
+
+### 8.3 Interfaz
+
+- KPIs en cuadrícula de 1 columna en móvil, 2 en `sm` y 4 en `xl`.
+- Cuatro tarjetas de tabla en 1 columna en móvil y 2 en `xl`, con 5 filas por página y paginación en cliente.
+- Todas las tablas comparten una altura mínima estable aplicada al contenedor (`min-h-[15rem]`), de modo que las filas se alinean arriba, el espacio vacío queda debajo y el paginador no se desplaza al mostrar menos de 5 registros.
+- Columnas: categoría, viajes y porcentaje; la columna `#` se oculta en móvil.
+- Etiquetas capitalizadas para mostrar (`capitalizar`) en destinos y operadores. Las placas de unidad se muestran en mayúsculas y los números de tiros tal cual.
+- La tabla de tiros solo muestra viajes con tiros; si no hay, muestra `Sin viajes con tiros registrados.`
+- Sección separada `Kilómetros recorridos` debajo de las cuatro tablas, con `Kilómetros por operador` y `Kilómetros por unidad` en una cuadrícula de 1 columna en móvil y 2 en `xl`.
+- Las tablas de kilómetros usan las columnas `#`, `Operador`/`Unidad`, `Viajes` y `Km recorridos`, con 5 filas por página y la misma altura mínima estable del contenedor.
+- El kilometraje se formatea con separador de miles y sufijo `km` (`formatearKilometros`); los operadores se capitalizan y las placas se muestran en mayúsculas.
+- Sin filtros de fecha ni gráficas.
+- Título oculto en móvil y botones con los estilos sólidos de la plantilla maestra.
 
 ---
 
@@ -440,7 +462,7 @@ Total de viajes: 5
 | **2. Catálogos** | Operadores, Unidades y Destinos: CRUD, validaciones, borrado real de los tres catálogos, Realtime, responsive | 1 | Gherkin de Módulos 2, 3 y 4 |
 | **3. Bitácora** | CRUD, selects dinámicos, campo condicional de tiros, snapshots históricos, Realtime | 2 | Escenarios 1–5 del Módulo 5 |
 | **4. Nóminas** | RPC de resumen, tarifas A/B, plantilla de texto, copiado, validación de fechas, Realtime | 3 | Escenarios 1–7 del Módulo 6 |
-| **5. Estadísticas** | Snapshot, recálculo, KPIs, cuatro tablas, porcentajes, paginación, Realtime | 3 | Escenarios 1–2 del Módulo 7 |
+| **5. Estadísticas** | RPC dinámica, caché local, KPIs, cuatro tablas de viajes, dos tablas de kilómetros, porcentajes, paginación, Realtime | 3 | Escenarios 1–11 del Módulo 7 |
 | **6. Cierre** | E2E Playwright, pruebas negativas de RLS, accesibilidad, despliegue | 1–5 | Suite completa en verde |
 
 **Ruta crítica:** `0 → 1 → 2 → 3 → (4 ∥ 5) → 6`.
@@ -457,16 +479,16 @@ La arquitectura se mantiene dentro de los planes gratuitos con estas condiciones
 | :--- | :--- | :--- |
 | Next.js | — | Open source, sin costo |
 | Vercel | Hobby | Funciones serverless y ancho de banda suficientes para una app interna de bajo tráfico |
-| Supabase | Free | PostgreSQL 500 MB, 5 GB de egress, Realtime 200 conexiones concurrentes y ~2M mensajes/mes; el snapshot y los catálogos ocupan pocos MB |
+| Supabase | Free | PostgreSQL 500 MB, 5 GB de egress, Realtime 200 conexiones concurrentes y ~2M mensajes/mes; la bitácora y los catálogos ocupan pocos MB |
 | Hash bcrypt | — | Se ejecuta en la función serverless; no requiere servicio externo |
 | Auth | Propia | Sin costo: no se usa Supabase Auth de pago ni proveedores de correo |
 
 **Decisiones para no salir del Free Tier:**
 
-- Snapshot de estadísticas en lugar de recalcular en cada visita (menos CPU y egress).
-- Realtime solo en 5 tablas, un canal por página y sin publicar `cuentas`.
+- Estadísticas con RPC de agregación y caché local de 5 minutos en lugar de recalcular en cada visita.
+- Realtime solo en 4 tablas (`operadores`, `unidades`, `destinos` y `bitacora_viajes`), un canal por página y sin publicar `cuentas`.
 - Sin almacenamiento de archivos, sin cron de pago y sin correos transaccionales.
-- Paginación en cliente porque el snapshot es pequeño.
+- Paginación en cliente porque el resultado agregado es pequeño.
 - Sin dependencias de servicios de pago.
 
 **Salvedades honestas:**
@@ -486,7 +508,7 @@ La arquitectura se mantiene dentro de los planes gratuitos con estas condiciones
 - **Recuperación sin correo:** resuelta con usuario + nueva contraseña; se acepta el riesgo de suplantación y se mitiga con límites de intentos y auditoría.
 - **Pérdida de historial al eliminar operadores:** evitada porque la bitácora guarda un snapshot del operador y no depende de la fila del catálogo.
 - **Regla de "refrigerado" frágil:** centralizada en una columna generada de `destinos`, no en comparaciones dispersas de la UI.
-- **Consultas repetitivas en Estadísticas:** evitadas con snapshot y refresco perezoso.
+- **Consultas repetitivas en Estadísticas:** amortiguadas con caché local de 5 minutos y Realtime con debounce.
 - **Contraseñas:** solo se guarda el hash bcrypt; la contraseña se normaliza a minúsculas por requisito de la spec (reduce entropía, se compensa exigiendo mayor longitud).
 - **Borrado físico accidental de operadores, unidades o destinos:** el modal de confirmación es obligatorio; la bitácora conserva sus snapshots y no tiene llaves foráneas hacia los catálogos.
 - **Exposición de `cuentas`:** RLS sin políticas y acceso solo con `service_role` desde el servidor.
@@ -515,7 +537,7 @@ La arquitectura se mantiene dentro de los planes gratuitos con estas condiciones
 - **Catálogos:** alta, consulta, edición, eliminación lógica con confirmación, validaciones de formato y unicidad.
 - **Bitácora:** selects precargados con "Seleccionar opción", campo de tiros condicional, edición y eliminación con confirmación.
 - **Nóminas:** estado inicial, generación por rango, tarifas A/B, validación de fechas obligatorias y rango invertido, copiado al portapapeles y actualización Realtime con *debounce*.
-- **Estadísticas:** KPIs globales, desgloses con porcentaje de un decimal, paginación y actualización por Realtime.
+- **Estadísticas:** KPIs globales, desgloses con porcentaje de un decimal, filtro de tiros sobre viajes refrigerados, placas en mayúsculas, kilómetros por operador y unidad, paginación, caché local de 5 minutos, botón `Actualizar` y Realtime con *debounce*.
 
 ---
 
