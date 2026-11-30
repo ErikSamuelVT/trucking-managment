@@ -5,7 +5,7 @@
 - **Versión:** 4.0
 - **Estado:** Aprobado
 - **Basado en:** `Spec/main_spec.md`
-- **Stack:** Next.js (App Router), TypeScript, Tailwind CSS, Supabase (PostgreSQL + Realtime)
+- **Stack:** Next.js 16.4.6 (App Router), TypeScript, Tailwind CSS, Supabase (PostgreSQL + Realtime)
 - **Cambio principal v4.0:** autenticación propia sin correo electrónico, con tabla nativa `cuentas` y contraseñas hasheadas.
 
 ---
@@ -14,7 +14,8 @@
 
 | Tema | Decisión |
 | :--- | :--- |
-| Framework | Next.js App Router + TypeScript |
+| Framework | Next.js 16.4.6 App Router + TypeScript |
+| Seguridad de dependencias | Next.js fijado en 16.4.6 (parche del aviso de seguridad) y `experimental.agentUpgrade = "security"` en `next.config.ts` |
 | Estilos y UI | Tailwind CSS + componentes propios (sin shadcn) |
 | Estado | Carga inicial en Server Components + hook propio de Realtime + `useState` |
 | Formularios | React Hook Form + Zod |

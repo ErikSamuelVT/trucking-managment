@@ -6,7 +6,7 @@
 - **Tipo:** Aplicación Web
 - **Version:** 1.0.0
 - **Estado:** Borrador
-- **Stack Tecnológico:** Next.js (Router), Tailwind CSS, Supabase
+- **Stack Tecnológico:** Next.js 16.4.6 (App Router), Tailwind CSS, Supabase
 - **Soporte de Dispositivo:** Desktop y Mobile
 
 ---
