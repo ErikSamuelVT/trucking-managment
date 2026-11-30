@@ -176,7 +176,7 @@ const NAV_ITEMS: NavItem[] = [
     label: "Estadísticas",
     href: "/estadisticas",
     icon: IconoEstadisticas,
-    disponible: false,
+    disponible: true,
   },
 ];
 

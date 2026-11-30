@@ -2,12 +2,22 @@ import type { HTMLAttributes, TdHTMLAttributes, ThHTMLAttributes } from "react";
 
 import { cn } from "@/lib/utils/cn";
 
+type TableProps = HTMLAttributes<HTMLTableElement> & {
+  containerClassName?: string;
+};
+
 export function Table({
   className,
+  containerClassName,
   ...props
-}: HTMLAttributes<HTMLTableElement>) {
+}: TableProps) {
   return (
-    <div className="w-full overflow-x-auto rounded-xl border border-slate-200 bg-white">
+    <div
+      className={cn(
+        "w-full overflow-x-auto rounded-xl border border-slate-200 bg-white",
+        containerClassName,
+      )}
+    >
       <table
         className={cn("w-full caption-bottom text-sm", className)}
         {...props}

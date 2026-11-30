@@ -85,7 +85,7 @@ Los botones de acción de las tablas deben ser minimalistas, basados en íconos,
 - **UI-14 (Columnas de tabla):** Las tablas de catálogos deben presentar columnas separadas y explícitas por campo, con un número consecutivo de fila (`N°`) y una columna final de `Acciones`.
 - **UI-15 (Reutilización):** Las reglas visuales deben implementarse en los componentes compartidos de UI (`Button`, `Dialog`, toasts, paginación, etc.) para que los módulos las hereden automáticamente.
 - **UI-16 (Paginación minimalista):** Las tablas de catálogos muestran un máximo de **5 registros por página**; el resto se distribuye en la paginación. El número de la página activa debe mostrarse como texto plano, sin fondo sólido. La barra de paginación permanece visible también en el estado vacío. El conteo de registros se expresa de forma directa como `Mostrando X de Y operadores`, donde `X` es la cantidad de registros visibles en la página actual e `Y` el total de registros filtrados.
-- **UI-17 (Altura mínima de tabla):** El cuerpo de la tabla debe conservar una altura mínima calculada equivalente a 5 filas compactas, con el fin de evitar saltos visuales al cambiar de página o filtrar cuando hay menos registros.
+- **UI-17 (Altura mínima de tabla):** El cuerpo de la tabla debe conservar una altura mínima calculada equivalente a 5 filas compactas, con el fin de evitar saltos visuales al cambiar de página o filtrar cuando hay menos registros. La altura mínima se aplica al contenedor de la tabla, no a la tabla, para que las filas se alineen arriba y el espacio vacío quede debajo de ellas.
 - **UI-18 (Estado vacío):** Cuando no haya registros o la búsqueda no devuelva resultados, la cabecera de la tabla debe permanecer visible. El cuerpo muestra un ícono centrado, el título `No se encontraron operadores` y un subtítulo contextual.
 - **UI-19 (Barra de navegación superior modular):** Las pestañas de los módulos (`Operadores`, `Unidades`, `Destinos`, `Bitácora`, `Nómina`, `Estadísticas`) se agrupan dentro de un contenedor general sutil, redondeado y con fondo gris claro (`bg-slate-100`), que delimita visualmente el grupo. La pestaña activa se muestra como un bloque blanco con texto e ícono en azul institucional y una sombra sutil. Las pestañas inactivas muestran su ícono y tipografía en gris obscuro (`text-slate-600`) sobre el fondo gris claro del contenedor, garantizando contraste. Las pestañas de módulos aún no disponibles se muestran deshabilitadas con la leyenda `Próximamente`.
 - **UI-20 (Encabezados limpios):** La barra de título de una sección muestra únicamente el nombre del módulo a la izquierda y la acción principal a la derecha. No se permiten subtítulos redundantes.
@@ -827,7 +827,7 @@ La sección Nóminas hereda la plantilla maestra de los módulos anteriores:
 
 ## 1. Descripción
 
-Permite visualizar las estadísticas generales y métricas consolidadas de cada sección del sistema mediante tarjetas de resumen y tablas analíticas detalladas.
+Permite visualizar las estadísticas generales y métricas consolidadas de cada sección del sistema mediante tarjetas de resumen y tablas analíticas detalladas. Los indicadores se calculan dinámicamente al momento mediante una función RPC; no existe tabla de snapshot ni se persisten resúmenes estáticos. Además de los desgloses de viajes, incluye dos tablas de kilómetros recorridos (por operador y por unidad) calculadas a partir de `destinos.km`. El cliente conserva el último resultado en caché local para acelerar visitas posteriores.
 
 ## 2. Requisitos Funcionales (RF)
 
@@ -838,7 +838,21 @@ Permite visualizar las estadísticas generales y métricas consolidadas de cada 
   - **Viajes por Destino:** Muestra por destino la cantidad de viajes y porcentaje de participación.
   - **Viajes por Operador:** Muestra por operador la cantidad de viajes y porcentaje.
   - **Viajes por Unidad:** Muestra por placas de la unidad la cantidad de viajes y porcentaje.
-  - **Viajes por Número de Tiros:** Muestra por clasificación por número de tiros la cantidad de viajes y porcentaje.
+  - **Viajes por Número de Tiros:** Muestra solo los viajes con tiros (`numero_tiros` no nulo) por clasificación, con cantidad y porcentaje calculado únicamente sobre ese subconjunto.
+- **RF-7.3 (Cálculo sin persistencia):**
+  - Las estadísticas se calculan al momento a partir de `bitacora_viajes` y los catálogos vigentes. No se crea ni actualiza una tabla de snapshot.
+- **RF-7.4 (Caché local):**
+  - El resultado se guarda en `localStorage` con una vigencia de 5 minutos. Al volver a la sección se muestra de inmediato el último resultado y, si expiró, se refresca en segundo plano.
+- **RF-7.5 (Actualización manual y en tiempo real):**
+  - El botón `Actualizar` fuerza el recálculo ignorando la caché. Mientras la sección está abierta, los cambios en la bitácora o en los catálogos invalidan la caché y recalculan con un *debounce* de 500 ms.
+- **RF-7.6 (Tablas de Kilómetros Recorridos):**
+  - El usuario debe poder consultar dos tablas independientes dentro de una sección propia titulada `Kilómetros recorridos`:
+  - **Kilómetros por Operador:** Agrupa todos los viajes históricos por operador y suma los kilómetros redondeados de cada destino realizado.
+  - **Kilómetros por Unidad:** Agrupa todos los viajes históricos por unidad y suma los kilómetros redondeados de cada destino realizado.
+  - Cada tabla muestra las columnas `#`, `Operador` o `Unidad`, `Viajes` y `Km recorridos`, ordenadas de mayor a menor kilometraje.
+  - Los kilómetros se obtienen de `destinos.km`; `bitacora_viajes` no almacena un snapshot de kilómetros. Si el destino ya no existe en el catálogo, sus viajes aportan `0 km`.
+  - Incluyen todos los operadores y unidades con viajes en la bitácora, aunque ya no existan en sus catálogos.
+  - No aplican filtros de fecha: abarcan el histórico completo.
 
 ## 3. Estructura de Datos y Métricas (KPI Cards)
 
@@ -855,33 +869,101 @@ Permite visualizar las estadísticas generales y métricas consolidadas de cada 
 {
   "kpis": {
     "total_viajes": 1304,
-    "destinos": 8,
-    "operadores": 14,
-    "unidades": 13
+    "total_destinos": 8,
+    "total_operadores": 14,
+    "total_unidades": 13
   },
   "viajes_por_destino": [
     {
-      "id": 1,
-      "destino": "refrigerado",
+      "etiqueta": "refrigerado",
       "viajes": 613,
-      "porcentaje": "47.0%"
+      "porcentaje": 47.0
     },
     {
-      "id": 2,
-      "destino": "refrigerado c",
+      "etiqueta": "refrigerado c",
       "viajes": 124,
-      "porcentaje": "35.0%"
+      "porcentaje": 9.5
+    }
+  ],
+  "viajes_por_operador": [],
+  "viajes_por_unidad": [],
+  "viajes_por_tiros": [
+    {
+      "etiqueta": "2",
+      "viajes": 400,
+      "porcentaje": 66.7
+    },
+    {
+      "etiqueta": "3",
+      "viajes": 200,
+      "porcentaje": 33.3
+    }
+  ],
+  "kilometros_por_operador": [
+    {
+      "etiqueta": "juan pérez",
+      "viajes": 120,
+      "km": 18450
+    },
+    {
+      "etiqueta": "maría lópez",
+      "viajes": 80,
+      "km": 9200
+    }
+  ],
+  "kilometros_por_unidad": [
+    {
+      "etiqueta": "63av3e",
+      "viajes": 95,
+      "km": 12870
+    },
+    {
+      "etiqueta": "73bg2m",
+      "viajes": 70,
+      "km": 8100
     }
   ]
 }
 ```
 
+Las etiquetas se guardan normalizadas en minúsculas y se muestran capitalizadas, excepto las placas de unidad, que se muestran en mayúsculas. `viajes_por_tiros` solo incluye viajes con `numero_tiros` no nulo; los viajes sin tiros no aparecen en esa tabla y no forman parte de su denominador. En `kilometros_por_operador` y `kilometros_por_unidad`, `viajes` cuenta todos los viajes históricos y `km` es la suma de los kilómetros redondeados de cada destino; los destinos eliminados del catálogo aportan `0 km`.
+
 ## 5. Reglas de Validación y Negocio (RN)
 
-- **RN-7.1 (Cálculo Automático):** Los contadores de las tarjetas de resumen y los valores de las tablas estadísticas deben calcularse de forma dinámica y automática a partir de los datos persistidos en Supabase.
-- **RN-7.2 (Cálculo de Porcentajes):** Las tablas analíticas deben calcular y mostrar el porcentaje proporcional que representa cada categoría respecto al total general de viajes, formateado con un decimal (ej. `47.0%`).
+- **RN-7.1 (Cálculo Automático):** Los contadores y desgloses se calculan dinámicamente mediante la función `fn_estadisticas()` a partir de `bitacora_viajes` y los catálogos vigentes.
+- **RN-7.2 (Cálculo de Porcentajes):** Cada categoría muestra el porcentaje proporcional calculado en SQL y formateado con un decimal (ej. `47.0%`). En destinos, operadores y unidades el denominador es el total general de viajes. En número de tiros el denominador es únicamente el total de viajes con tiros. Si el denominador es cero, los porcentajes son `0.0%`.
+- **RN-7.3 (Sin persistencia):** No se crea tabla de snapshot ni se guardan resúmenes estáticos en Supabase. La función RPC se ejecuta cada vez que se solicita.
+- **RN-7.4 (Independencia histórica):** Los desgloses usan los snapshots de operador, unidad, destino y tiros almacenados en `bitacora_viajes`, por lo que incluyen registros de catálogos eliminados.
+- **RN-7.5 (KPIs de catálogos):** `total_destinos`, `total_operadores` y `total_unidades` cuentan los registros vigentes de cada catálogo. `total_viajes` cuenta todos los registros de la bitácora.
+- **RN-7.6 (Capitalización visual):** Operadores y destinos se muestran con inicial mayúscula por palabra aunque los snapshots estén en minúsculas. Las placas de unidad se muestran en mayúsculas (ej. `63AV3E`) sin alterar la normalización interna. Los números de tiros se muestran tal cual.
+- **RN-7.7 (Caché local):** El último resultado se guarda en `localStorage` con vigencia de 5 minutos. Una caché vigente se muestra sin recargar; una caché expirada se muestra de inmediato y se refresca en segundo plano. El botón `Actualizar`, un cambio en Realtime o un error invalidan la caché.
+- **RN-7.8 (Carga inicial):** La primera visita sin caché muestra un *skeleton* de carga. Mientras se actualiza con datos ya visibles, el botón `Actualizar` indica el estado de carga sin ocultar la información.
+- **RN-7.9 (Realtime):** Con la sección abierta se escuchan `bitacora_viajes`, `operadores`, `unidades` y `destinos` en un solo canal; los eventos se agrupan con *debounce* de 500 ms y se reconecta con backoff.
+- **RN-7.10 (Paginación):** Cada tabla muestra 5 filas por página con controles de paginación en cliente. Las filas se alinean arriba y conservan una altura mínima estable de la tabla aunque la página tenga menos de 5 registros; el espacio vacío queda debajo de las filas visibles y el paginador no se desplaza.
+- **RN-7.11 (Sin filtros):** Los KPIs y desgloses abarcan todo el histórico; no hay filtro de fechas.
+- **RN-7.12 (Sin gráficas):** La sección muestra únicamente tarjetas de KPIs y tablas analíticas.
+- **RN-7.13 (Subconjunto de tiros):** La tabla `Viajes por Número de Tiros` excluye los viajes sin tiros y calcula sus porcentajes sobre el total de viajes con tiros. Los KPIs y las demás tablas siguen usando el total general.
+- **RN-7.14 (Placas en mayúsculas):** La tabla `Viajes por Unidad` muestra la placa en mayúsculas solo para presentación; el valor almacenado permanece normalizado en minúsculas.
+- **RN-7.15 (Origen de kilómetros):** Los kilómetros se obtienen únicamente de `destinos.km` mediante la coincidencia del nombre normalizado del destino. `bitacora_viajes` no almacena kilómetros.
+- **RN-7.16 (Destinos eliminados en kilómetros):** Si un viaje referencia un destino que ya no existe en `destinos`, el viaje cuenta en la columna `viajes` pero aporta `0 km`. El operador o la unidad sigue apareciendo en la tabla.
+- **RN-7.17 (Redondeo de kilómetros):** El kilometraje de cada destino se redondea a entero antes de multiplicarse por el número de viajes (ej. `round(110.5)` por `2` viajes = `222 km`). El resultado acumulado es un entero.
+- **RN-7.18 (Columnas y orden de kilómetros):** Ambas tablas usan las columnas `#`, `Operador` o `Unidad`, `Viajes` y `Km recorridos`, ordenadas de mayor a menor kilometraje. En caso de empate se ordena alfabéticamente por nombre o placa.
+- **RN-7.19 (Formato de kilómetros):** El kilometraje se muestra con separador de miles y la unidad `km` (ej. `1,500 km`). Los operadores se capitalizan y las placas se muestran en mayúsculas.
+- **RN-7.20 (Histórico y catálogos independientes):** Ambas tablas abarcan todo el histórico de `bitacora_viajes`, sin filtro de fechas, e incluyen operadores y unidades con viajes aunque hayan sido eliminados de sus catálogos.
 
-## 6. Criterios de Aceptación (BDD / Gherkin)
+## 6. Interfaz y comportamiento responsive
+
+- **Título:** `Estadísticas` se oculta en pantallas menores a `md`.
+- **Botón Actualizar:** ocupa el 100% del ancho en móvil y se alinea a la derecha del título desde `md`.
+- **KPIs:** cuadrícula de una columna en móvil, dos en tablet (`sm`) y cuatro en escritorio (`xl`).
+- **Tablas:** una columna en móvil y dos en escritorio (`xl`). Las tablas se ajustan al ancho disponible sin desbordamiento horizontal; la columna `#` se oculta en móvil.
+- **Sección de kilómetros:** debajo de las cuatro tablas de viajes, con el subtítulo `Kilómetros recorridos` y sus dos tablas en una cuadrícula propia de una columna en móvil y dos en escritorio (`xl`).
+- **Paginación:** máximo 5 registros por página; el número de página activo se muestra solo como texto, sin fondo azul.
+- **Altura estable en todas las tablas:** las filas se alinean arriba y la tabla conserva una altura mínima aunque la página muestre menos de 5 registros; el espacio restante queda debajo de las filas y el paginador mantiene su posición.
+- **Estados:** skeleton en la primera carga; tarjeta de error con botón `Reintentar` si falla y no hay datos; los datos en caché se mantienen visibles durante los refrescos.
+- **Estilos:** tarjetas limpias, tipografía y botones sólidos consistentes con el resto de la aplicación.
+
+## 7. Criterios de Aceptación (BDD / Gherkin)
 
 ### Escenario 1: Visualización correcta de tarjetas de resumen
 
@@ -894,3 +976,63 @@ Permite visualizar las estadísticas generales y métricas consolidadas de cada 
 - **Dado** que el usuario visualiza las tablas analíticas en la sección de Estadísticas
 - **Cuando** revisa las tablas de "Viajes por Destino", "Viajes por Operador", "Viajes por Unidad" y "Viajes por Número de Tiros"
 - **Entonces** observa el desglose de registros con su respectiva cantidad, porcentaje calculado y controles de paginación funcionales
+
+### Escenario 3: Primera visita sin caché
+
+- **Dado** que el usuario entra a Estadísticas por primera vez
+- **Cuando** los datos aún no se han cargado
+- **Entonces** se muestra un *skeleton* de carga y, al terminar, los KPIs y tablas
+
+### Escenario 4: Visita con caché vigente
+
+- **Dado** que existe un resultado guardado con menos de 5 minutos de antigüedad
+- **Cuando** el usuario entra a Estadísticas
+- **Entonces** el último resultado aparece de inmediato sin esperar al servidor
+
+### Escenario 5: Actualización manual
+
+- **Dado** que el usuario está en Estadísticas
+- **Cuando** pulsa `Actualizar`
+- **Entonces** se ignora la caché, se recalcula la información y se muestra una notificación de éxito
+
+### Escenario 6: Cambios en bitácora o catálogos
+
+- **Dado** que la sección está abierta
+- **Cuando** se crea, edita o elimina un viaje, operador, unidad o destino
+- **Entonces** tras un *debounce* de 500 ms se invalida la caché y se recalculan los indicadores
+
+### Escenario 7: Registros históricos de catálogos eliminados
+
+- **Dado** que existen viajes de un operador, unidad o destino eliminado del catálogo
+- **Cuando** se calculan los desgloses
+- **Entonces** esos viajes siguen apareciendo con el snapshot capitalizado de la bitácora
+
+### Escenario 8: Desglose por tiros sin viajes sin tiros
+
+- **Dado** que existen viajes con tiros y viajes sin tiros en la bitácora
+- **Cuando** se calcula la tabla `Viajes por Número de Tiros`
+- **Entonces** solo aparecen las clasificaciones con tiros
+- **Y** los porcentajes se calculan sobre el total de viajes con tiros, no sobre el total general
+- **Y** los viajes sin tiros no aparecen ni afectan esa distribución
+
+### Escenario 9: Placas en mayúsculas
+
+- **Dado** que la bitácora guarda las placas normalizadas en minúsculas
+- **Cuando** se muestra la tabla `Viajes por Unidad`
+- **Entonces** cada placa se presenta en mayúsculas (ej. `63AV3E`)
+
+### Escenario 10: Kilómetros recorridos por operador y unidad
+
+- **Dado** que existen viajes históricos con destinos que tienen kilómetros en el catálogo
+- **Cuando** el usuario consulta la sección `Kilómetros recorridos`
+- **Entonces** ve dos tablas independientes, una por operador y otra por unidad
+- **Y** cada fila muestra sus viajes totales y la suma de kilómetros redondeados de sus destinos
+- **Y** las filas se ordenan de mayor a menor kilometraje, con desempate alfabético
+- **Y** el kilometraje se muestra con separador de miles y la unidad `km` (ej. `1,500 km`)
+
+### Escenario 11: Destinos eliminados en el cálculo de kilómetros
+
+- **Dado** que un operador o unidad tiene viajes a un destino que ya no existe en `destinos`
+- **Cuando** se calculan las tablas de kilómetros
+- **Entonces** el operador o la unidad sigue apareciendo con todos sus viajes
+- **Y** los viajes a ese destino aportan `0 km` al total
