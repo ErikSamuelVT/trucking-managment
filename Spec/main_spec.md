@@ -6,7 +6,7 @@
 - **Tipo:** Aplicación Web
 - **Version:** 1.0.0
 - **Estado:** Borrador
-- **Stack Tecnológico:** Next.js (Router), Tailwind CSS, Supabase
+- **Stack Tecnológico:** Next.js 16.4.6 (App Router), Tailwind CSS, Supabase
 - **Soporte de Dispositivo:** Desktop y Mobile
 
 ---
@@ -706,6 +706,11 @@ Permite generar resúmenes o mensajes de nómina basados en un rango de fechas, 
   - Para destinos que contienen la palabra `"refrigerado"` (sin distinguir mayúsculas ni acentos), el reporte debe validar el número de tiros de cada viaje y asignar la tarifa `A` cuando sea menor o igual a 2, o la tarifa `B` cuando sea mayor a 2.
 - **RF-6.5 (Actualización en Tiempo Real):**
   - Mientras exista un rango de fechas activo, los cambios en `bitacora_viajes` deben regenerar el texto con un *debounce* local de aproximadamente 500 ms.
+- **RF-6.6 (Limpiar Nómina):**
+  - El usuario debe contar con un botón `Limpiar nómina`, visible junto a las acciones de Nómina pero deshabilitado mientras no exista una nómina generada.
+  - Al generar una nómina correctamente, el botón se habilita automáticamente.
+  - Al pulsarlo, se limpian el texto generado, las fechas de inicio y final, el rango activo, los errores de validación y el estado de copiado, regresando la vista al estado inicial y deshabilitando de nuevo el botón.
+  - La limpieza es solo en memoria del cliente; no elimina ni modifica datos en Supabase.
 
 ## 3. Estructura de Datos y Formulario (Filtro)
 
@@ -761,17 +766,23 @@ Total de viajes: 5
   - Mientras exista un rango activo, los cambios en `bitacora_viajes` regeneran la nómina con un *debounce* local de 500 ms.
 - **RN-6.9 (Copiado y respaldo):**
   - El copiado usa la Clipboard API cuando está disponible. Si no está disponible o falla, se usa un `textarea` temporal con `document.execCommand("copy")`. La interfaz confirma visualmente el copiado. El texto copiado conserva el formato exacto, incluidos los asteriscos de negritas del operador.
+- **RN-6.10 (Estado y alcance de Limpiar nómina):**
+  - El botón `Limpiar nómina` permanece deshabilitado hasta que una generación válida deja un rango activo.
+  - La limpieza reinicia las fechas, el texto a `"No se ha seleccionado un rango de fechas"`, el rango activo, los errores de validación y el estado `Copiado`.
+  - La limpieza invalida cualquier solicitud de regeneración en curso para que no vuelva a poblar la vista después de limpiar.
+  - No se persiste ni se borra información en Supabase; el módulo sigue sin persistencia.
 
 ## 6. Interfaz y comportamiento responsive
 
 La sección Nóminas hereda la plantilla maestra de los módulos anteriores:
 
 - **Título:** `Nóminas` se oculta en pantallas menores a `md`.
-- **Controles superiores:** las fechas de inicio y final, el botón `Generar nómina` y el botón `Copiar` se apilan en columna al 100% del ancho en móvil; desde `md` se alinean horizontalmente a la derecha.
+- **Controles superiores:** las fechas de inicio y final, el botón `Generar nómina`, el botón `Limpiar nómina` y el botón `Copiar` se apilan en columna al 100% del ancho en móvil; desde `md` se alinean horizontalmente a la derecha y pueden pasar a otra línea si el ancho no alcanza. `Limpiar nómina` se ubica antes de `Copiar` y usa el mismo estilo secundario con borde.
 - **Etiquetas de fechas:** `Fecha de inicio` y `Fecha final` se muestran sin asteriscos y con tipografía en seminegrita (`font-semibold`).
 - **Panel:** una tarjeta limpia contiene el formulario y la vista previa; los botones usan el mismo estilo sólido principal de los catálogos.
 - **Vista previa:** `textarea` de solo lectura con alto inicial responsive de `45vh`, mínimo de `255px` y máximo de `450px`, sin redimensionado manual. El scroll interno aparece únicamente cuando el texto generado excede ese alto.
 - **Copiado:** el botón `Copiar` permanece deshabilitado hasta que se genere un reporte con un rango válido; al copiar muestra `Copiado` y una notificación de éxito.
+- **Limpiar nómina:** visible junto a `Generar nómina` y `Copiar`, con estilo `outline` y deshabilitado hasta que exista una nómina generada. Al limpiar, la vista regresa al estado inicial con el texto por defecto y las fechas vacías.
 
 ## 7. Criterios de Aceptación (BDD / Gherkin)
 
@@ -820,6 +831,16 @@ La sección Nóminas hereda la plantilla maestra de los módulos anteriores:
 - **Cuando** intenta generar la nómina
 - **Entonces** el sistema impide la generación y muestra únicamente una notificación/alerta
 - **Y** no muestra un mensaje de error en texto rojo debajo del input `Fecha final`
+
+### Escenario 8: Limpiar nómina generada
+
+- **Dado** que el usuario generó una nómina con un rango válido
+- **Cuando** pulsa `Limpiar nómina`
+- **Entonces** se vacían las fechas de inicio y final
+- **Y** el `textarea` vuelve a mostrar `"No se ha seleccionado un rango de fechas"`
+- **Y** desaparecen los resultados y el estado de copiado
+- **Y** el botón `Limpiar nómina` vuelve a quedar deshabilitado
+- **Y** al cambiar de sección y regresar a Nómina no reaparece la nómina anterior
 
 ---
 

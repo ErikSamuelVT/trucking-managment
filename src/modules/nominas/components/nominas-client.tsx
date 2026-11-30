@@ -166,6 +166,22 @@ export function NominasClient() {
     });
   }
 
+  function limpiar() {
+    solicitudRef.current += 1;
+
+    if (copiadoTimer.current) {
+      clearTimeout(copiadoTimer.current);
+      copiadoTimer.current = undefined;
+    }
+
+    setFechaInicio("");
+    setFechaFinal("");
+    setTexto(TEXTO_SIN_RANGO);
+    setRangoActivo(null);
+    setFieldErrors({});
+    setCopiado(false);
+  }
+
   async function copiar() {
     if (!rangoActivo) {
       return;
@@ -208,7 +224,7 @@ export function NominasClient() {
           <form
             onSubmit={generar}
             noValidate
-            className="flex w-full flex-col gap-3 md:w-auto md:flex-row md:items-end"
+            className="flex w-full flex-col gap-3 md:w-auto md:flex-row md:flex-wrap md:items-end md:justify-end"
           >
             <Input
               label="Fecha de inicio"
@@ -239,6 +255,15 @@ export function NominasClient() {
               className="w-full md:w-auto"
             >
               Generar nómina
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={limpiar}
+              disabled={!rangoActivo || isPending}
+              className="w-full md:w-auto"
+            >
+              Limpiar nómina
             </Button>
             <Button
               type="button"

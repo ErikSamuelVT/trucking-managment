@@ -5,7 +5,7 @@
 - **Versión:** 4.0
 - **Estado:** Aprobado
 - **Basado en:** `Spec/main_spec.md`
-- **Stack:** Next.js (App Router), TypeScript, Tailwind CSS, Supabase (PostgreSQL + Realtime)
+- **Stack:** Next.js 16.4.6 (App Router), TypeScript, Tailwind CSS, Supabase (PostgreSQL + Realtime)
 - **Cambio principal v4.0:** autenticación propia sin correo electrónico, con tabla nativa `cuentas` y contraseñas hasheadas.
 
 ---
@@ -14,7 +14,8 @@
 
 | Tema | Decisión |
 | :--- | :--- |
-| Framework | Next.js App Router + TypeScript |
+| Framework | Next.js 16.4.6 App Router + TypeScript |
+| Seguridad de dependencias | Next.js fijado en 16.4.6 (parche del aviso de seguridad) y `experimental.agentUpgrade = "security"` en `next.config.ts` |
 | Estilos y UI | Tailwind CSS + componentes propios (sin shadcn) |
 | Estado | Carga inicial en Server Components + hook propio de Realtime + `useState` |
 | Formularios | React Hook Form + Zod |
@@ -390,6 +391,7 @@ Total de viajes: 5
 - Un rango válido sin viajes muestra el encabezado y `Total de viajes: 0`.
 - Estado inicial del `textarea`: `"No se ha seleccionado un rango de fechas"`.
 - Botón de copiado con confirmación visual y *fallback* para navegadores sin Clipboard API.
+- Botón `Limpiar nómina` deshabilitado hasta que exista una nómina generada; al pulsarlo reinicia fechas, texto, rango activo, errores y estado de copiado, sin tocar Supabase.
 - Si `fecha_final < fecha_inicio`, se rechaza con una notificación/alerta, sin mensaje de error debajo de `Fecha final`.
 
 ### 7.3 Implementación
@@ -400,6 +402,8 @@ Total de viajes: 5
 - Sin persistencia: se genera cada vez que se solicita.
 - Realtime sobre `bitacora_viajes` con *debounce* de 500 ms mientras hay un rango activo.
 - Copiado con Clipboard API y respaldo mediante `textarea` temporal + `document.execCommand("copy")`; el texto copiado conserva los asteriscos de negritas.
+- Limpieza en `NominasClient` con estado local: reinicia fechas, texto por defecto, rango activo, errores y copiado; incrementa el contador de solicitudes para descartar regeneraciones en curso.
+- Sin `localStorage` ni otra persistencia para la nómina.
 - Validación de fechas con Zod en el cliente y en la Server Action. El rango invertido se registra como `formError` para mostrarse solo en la notificación, sin error de campo en `Fecha final`.
 
 ### 7.4 Interfaz
@@ -407,6 +411,8 @@ Total de viajes: 5
 - Etiquetas `Fecha de inicio` y `Fecha final` sin asteriscos y con `font-semibold`.
 - `textarea` de vista previa con alto responsive de `45vh`, mínimo `255px`, máximo `450px`, sin redimensionado manual y scroll interno solo cuando el texto excede el alto.
 - Rango invertido: únicamente notificación/alerta; sin mensaje rojo bajo `Fecha final`.
+- Acciones en una sola fila desde `md` y apiladas al 100% en móvil: `Generar nómina`, `Limpiar nómina` y `Copiar`; la fila permite salto de línea si el ancho no alcanza.
+- `Limpiar nómina` usa variante `outline` y se deshabilita mientras no haya un rango activo o haya una generación en curso.
 
 ---
 
@@ -461,7 +467,7 @@ Total de viajes: 5
 | **1. Autenticación** | Tabla `cuentas`, hash bcrypt, registro, login, recuperación sin correo, JWT + cookie, middleware, RLS, `/api/sesion/token` | 0 | Escenarios 1–4 del Módulo 1 + recuperación con usuario inexistente |
 | **2. Catálogos** | Operadores, Unidades y Destinos: CRUD, validaciones, borrado real de los tres catálogos, Realtime, responsive | 1 | Gherkin de Módulos 2, 3 y 4 |
 | **3. Bitácora** | CRUD, selects dinámicos, campo condicional de tiros, snapshots históricos, Realtime | 2 | Escenarios 1–5 del Módulo 5 |
-| **4. Nóminas** | RPC de resumen, tarifas A/B, plantilla de texto, copiado, validación de fechas, Realtime | 3 | Escenarios 1–7 del Módulo 6 |
+| **4. Nóminas** | RPC de resumen, tarifas A/B, plantilla de texto, copiado, limpieza, validación de fechas, Realtime | 3 | Escenarios 1–8 del Módulo 6 |
 | **5. Estadísticas** | RPC dinámica, caché local, KPIs, cuatro tablas de viajes, dos tablas de kilómetros, porcentajes, paginación, Realtime | 3 | Escenarios 1–11 del Módulo 7 |
 | **6. Cierre** | E2E Playwright, pruebas negativas de RLS, accesibilidad, despliegue | 1–5 | Suite completa en verde |
 
@@ -536,7 +542,7 @@ La arquitectura se mantiene dentro de los planes gratuitos con estas condiciones
   - ningún formulario o ruta menciona correo electrónico.
 - **Catálogos:** alta, consulta, edición, eliminación lógica con confirmación, validaciones de formato y unicidad.
 - **Bitácora:** selects precargados con "Seleccionar opción", campo de tiros condicional, edición y eliminación con confirmación.
-- **Nóminas:** estado inicial, generación por rango, tarifas A/B, validación de fechas obligatorias y rango invertido, copiado al portapapeles y actualización Realtime con *debounce*.
+- **Nóminas:** estado inicial, generación por rango, tarifas A/B, validación de fechas obligatorias y rango invertido, copiado al portapapeles, limpieza completa de la vista y actualización Realtime con *debounce*.
 - **Estadísticas:** KPIs globales, desgloses con porcentaje de un decimal, filtro de tiros sobre viajes refrigerados, placas en mayúsculas, kilómetros por operador y unidad, paginación, caché local de 5 minutos, botón `Actualizar` y Realtime con *debounce*.
 
 ---
