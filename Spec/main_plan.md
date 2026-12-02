@@ -17,10 +17,12 @@
 | Framework | Next.js 16.4.6 App Router + TypeScript |
 | Seguridad de dependencias | Next.js fijado en 16.4.6 (parche del aviso de seguridad) y `experimental.agentUpgrade = "security"` en `next.config.ts` |
 | Estilos y UI | Tailwind CSS + componentes propios (sin shadcn) |
+| Tema visual | Claro/oscuro con clase `.dark` en `<html>`, variante `dark:` de Tailwind, preferencia del sistema y persistencia en `localStorage` (`tc:theme`) sin cambios en Supabase |
 | Estado | Carga inicial en Server Components + hook propio de Realtime + `useState` |
 | Formularios | React Hook Form + Zod |
 | Persistencia | Supabase PostgreSQL + Realtime |
 | Autenticación | Propia, **sin correo electrónico**: usuario + contraseña contra la tabla nativa `cuentas` |
+| Correos / Resend | Descartados por decisión del cliente en esta etapa; sin envíos, verificación por correo ni recuperación por correo |
 | Hash de contraseña | `bcrypt` (`bcryptjs`, costo 10–12) ejecutado en Server Actions; alternativa equivalente con `pgcrypto` |
 | Sesión | JWT propio firmado con `SUPABASE_JWT_SECRET`, guardado en cookie `httpOnly`; Supabase lo acepta como rol `authenticated` |
 | Autorización de datos | RLS con rol `authenticated`; `cuentas` es de acceso exclusivo del servidor |
@@ -121,6 +123,7 @@ trucking-managment/
 │  ├─ components/
 │  │  ├─ ui/                         # Button, Input, Select, Textarea, Dialog, Table,
 │  │  │                              # Card, Badge, Toast, Pagination, Skeleton
+│  │  ├─ theme/                      # script de arranque, ThemeToggle y ThemeSync
 │  │  ├─ layout/                     # Sidebar, Topbar, MobileNav
 │  │  └─ shared/                     # ConfirmDialog, DataTable, EmptyState
 │  ├─ hooks/
@@ -544,6 +547,33 @@ La arquitectura se mantiene dentro de los planes gratuitos con estas condiciones
 - **Bitácora:** selects precargados con "Seleccionar opción", campo de tiros condicional, edición y eliminación con confirmación.
 - **Nóminas:** estado inicial, generación por rango, tarifas A/B, validación de fechas obligatorias y rango invertido, copiado al portapapeles, limpieza completa de la vista y actualización Realtime con *debounce*.
 - **Estadísticas:** KPIs globales, desgloses con porcentaje de un decimal, filtro de tiros sobre viajes refrigerados, placas en mayúsculas, kilómetros por operador y unidad, paginación, caché local de 5 minutos, botón `Actualizar` y Realtime con *debounce*.
+- **Tema visual:** modo claro/oscuro en toda la aplicación, preferencia del sistema por defecto, elección manual persistida en `localStorage`, ausencia de destellos al cargar, interruptor accesible en header, menú móvil y autenticación, y cobertura de tablas, filtros, tarjetas, formularios, modales y paginación sin alterar Supabase.
+
+---
+
+## 13. Tema visual (claro/oscuro)
+
+### 13.1 Estrategia
+
+- Tailwind CSS 4 con variante personalizada `dark` basada en la clase `.dark` aplicada al elemento `<html>` (`@custom-variant dark (&:where(.dark, .dark *))`).
+- Los componentes compartidos (`Button`, `Card`, `Dialog`, `Input`, `Select`, `Textarea`, `Table`, `Pagination`, `Badge`, `Toast`, `Skeleton`) incluyen sus variantes `dark:`; los módulos solo ajustan textos, bordes y acentos específicos.
+- Los botones sólidos de acción principal y destructiva conservan su color de marca o rojo en ambos temas; la página activa de la paginación sigue como texto plano sin fondo azul.
+
+### 13.2 Inicialización y persistencia
+
+1. El layout raíz incluye un script en línea en `<head>` que se ejecuta antes del primer pintado.
+2. El script lee `localStorage["tc:theme"]`; si contiene `light` o `dark`, esa elección prevalece.
+3. Si no existe elección manual, usa `window.matchMedia("(prefers-color-scheme: dark)")`.
+4. Aplica o retira `dark` en `<html>`, ajusta `color-scheme` y el layout declara `suppressHydrationWarning`.
+5. `ThemeSync` escucha cambios del sistema y los aplica solo mientras no haya una preferencia manual.
+6. `ThemeToggle` alterna el tema, actualiza `color-scheme` y guarda `light` o `dark` en `localStorage`. La preferencia nunca se envía a Supabase.
+
+### 13.3 Ubicación del interruptor
+
+- **Escritorio:** header del dashboard, junto al botón `Cerrar sesión`.
+- **Móvil:** pie del menú hamburguesa, junto a `Cerrar sesión`.
+- **Autenticación:** esquina superior derecha de `/login`, `/registro` y `/recuperar`.
+- **Accesibilidad:** botón `outline` con ícono de luna/sol, `aria-label="Alternar modo claro y oscuro"`, tooltip, foco visible y `cursor-pointer`.
 
 ---
 

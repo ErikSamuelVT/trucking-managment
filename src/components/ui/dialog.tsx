@@ -100,7 +100,7 @@ export function DialogContent({
         }
       }}
       className={cn(
-        "m-auto w-[calc(100%-2rem)] max-w-lg rounded-xl border border-slate-200 bg-white p-6 text-left text-slate-900 shadow-2xl backdrop:bg-slate-950/50 backdrop:backdrop-blur-sm open:flex open:max-h-[calc(100dvh-2rem)] open:flex-col",
+        "m-auto w-[calc(100%-2rem)] max-w-lg rounded-xl border border-slate-200 bg-white p-6 text-left text-slate-900 shadow-2xl backdrop:bg-slate-950/50 backdrop:backdrop-blur-sm open:flex open:max-h-[calc(100dvh-2rem)] open:flex-col dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:backdrop:bg-black/70",
         className,
       )}
     >
@@ -152,7 +152,7 @@ export function DialogDescription({
   children: ReactNode;
 }) {
   return (
-    <p id={id} className={cn("text-sm text-slate-500", className)}>
+    <p id={id} className={cn("text-sm text-slate-500 dark:text-slate-400", className)}>
       {children}
     </p>
   );
@@ -200,7 +200,7 @@ export function DialogClose({
       {...props}
       onClick={handleClick}
       className={cn(
-        "absolute top-4 right-4 inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500",
+        "absolute top-4 right-4 inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-200",
         className,
       )}
       aria-label={props["aria-label"] ?? "Cerrar"}

@@ -63,14 +63,14 @@ export function DeleteDialog({
           </DialogTitle>
           <DialogDescription>
             ¿Confirmas que deseas eliminar el destino{" "}
-            <span className="font-semibold text-slate-700">
+            <span className="font-semibold text-slate-700 dark:text-slate-300">
               {destino?.destino}
             </span>
             ?
           </DialogDescription>
         </DialogHeader>
 
-        <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        <p className="mt-4 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">
           El destino se eliminará permanentemente del catálogo. Los viajes
           históricos de la bitácora se conservan con el snapshot del destino y
           los tiros capturados, y no dependen de este registro.

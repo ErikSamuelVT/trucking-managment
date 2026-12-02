@@ -22,7 +22,7 @@ async function HomeRedirect() {
 function HomeSkeleton() {
   return (
     <main className="flex min-h-dvh items-center justify-center p-6">
-      <div className="h-10 w-48 animate-pulse rounded-lg bg-slate-200" />
+      <div className="h-10 w-48 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-800" />
     </main>
   );
 }

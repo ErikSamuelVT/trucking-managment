@@ -38,7 +38,7 @@ function Tooltip({ children, label }: { children: ReactNode; label: string }) {
       {children}
       <span
         role="tooltip"
-        className="pointer-events-none absolute top-1/2 right-full z-20 mr-2 -translate-y-1/2 rounded-md bg-slate-900 px-2 py-1 text-xs font-medium whitespace-nowrap text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover/tooltip:opacity-100 group-focus-within/tooltip:opacity-100"
+        className="pointer-events-none absolute top-1/2 right-full z-20 mr-2 -translate-y-1/2 rounded-md bg-slate-900 dark:bg-slate-100 px-2 py-1 text-xs font-medium whitespace-nowrap text-white dark:text-slate-900 opacity-0 shadow-lg transition-opacity duration-150 group-hover/tooltip:opacity-100 group-focus-within/tooltip:opacity-100"
       >
         {label}
       </span>
@@ -112,7 +112,7 @@ function AccionesDestino({
 function IconoDestinos() {
   return (
     <svg
-      className="size-12 text-slate-300"
+      className="size-12 text-slate-300 dark:text-slate-600"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -137,10 +137,10 @@ function EstadoVacio({ mensaje }: { mensaje: string }) {
   return (
     <div className="flex flex-col items-center gap-2 py-12 text-center">
       <IconoDestinos />
-      <p className="text-sm font-semibold text-slate-700">
+      <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
         No se encontraron destinos
       </p>
-      <p className="max-w-sm text-sm text-slate-500">{mensaje}</p>
+      <p className="max-w-sm text-sm text-slate-500 dark:text-slate-400">{mensaje}</p>
     </div>
   );
 }
@@ -159,8 +159,8 @@ function PieDeTabla({
   onPageChange: (page: number) => void;
 }) {
   return (
-    <div className="mt-4 flex flex-col gap-3 border-t border-slate-200 pt-3 sm:flex-row sm:items-center sm:justify-between">
-      <p className="text-sm text-slate-500" aria-live="polite">
+    <div className="mt-4 flex flex-col gap-3 border-t border-slate-200 dark:border-slate-800 pt-3 sm:flex-row sm:items-center sm:justify-between">
+      <p className="text-sm text-slate-500 dark:text-slate-400" aria-live="polite">
         {`Mostrando ${mostrados} de ${total} ${
           total === 1 ? "destino" : "destinos"
         }`}
@@ -217,13 +217,13 @@ export function DestinosTable({
               <>
                 {destinos.map((destino, index) => (
                   <TableRow key={destino.id}>
-                    <TableCell className="text-slate-500 tabular-nums">
+                    <TableCell className="text-slate-500 dark:text-slate-400 tabular-nums">
                       {offset + index + 1}
                     </TableCell>
-                    <TableCell className="font-medium capitalize text-slate-900">
+                    <TableCell className="font-medium capitalize text-slate-900 dark:text-slate-100">
                       {destino.destino}
                     </TableCell>
-                    <TableCell className="text-slate-700 tabular-nums">
+                    <TableCell className="text-slate-700 dark:text-slate-300 tabular-nums">
                       {FORMATEADOR_KM.format(destino.km)}
                     </TableCell>
                     <TableCell>

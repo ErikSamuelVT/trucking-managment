@@ -65,7 +65,7 @@ export function Pagination({
         type="button"
         onClick={() => onPageChange(safePage - 1)}
         disabled={safePage === 1}
-        className={cn(baseButton, "text-slate-600 hover:bg-slate-100")}
+        className={cn(baseButton, "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800")}
         aria-label="Página anterior"
       >
         <svg
@@ -93,8 +93,8 @@ export function Pagination({
             className={cn(
               baseButton,
               item === safePage
-                ? "font-semibold text-slate-900"
-                : "text-slate-600 hover:bg-slate-100",
+                ? "font-semibold text-slate-900 dark:text-slate-100"
+                : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800",
             )}
           >
             {item}
@@ -102,7 +102,7 @@ export function Pagination({
         ) : (
           <span
             key={item}
-            className="inline-flex size-9 items-center justify-center text-slate-400"
+            className="inline-flex size-9 items-center justify-center text-slate-400 dark:text-slate-500"
             aria-hidden="true"
           >
             …
@@ -114,7 +114,7 @@ export function Pagination({
         type="button"
         onClick={() => onPageChange(safePage + 1)}
         disabled={safePage === safeTotalPages}
-        className={cn(baseButton, "text-slate-600 hover:bg-slate-100")}
+        className={cn(baseButton, "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800")}
         aria-label="Página siguiente"
       >
         <svg

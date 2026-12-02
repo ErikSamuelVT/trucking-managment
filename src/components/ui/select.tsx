@@ -42,9 +42,9 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           className={cn(
-            "h-10 w-full appearance-none rounded-lg border border-slate-300 bg-white px-3 pr-9 text-sm text-slate-900 shadow-sm outline-none transition-colors focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500",
+            "h-10 w-full appearance-none rounded-lg border border-slate-300 bg-white px-3 pr-9 text-sm text-slate-900 shadow-sm outline-none transition-colors focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-brand-400 dark:disabled:bg-slate-800 dark:disabled:text-slate-400",
             error &&
-              "border-red-500 focus:border-red-500 focus:ring-red-500/20",
+              "border-red-500 focus:border-red-500 focus:ring-red-500/20 dark:border-red-500",
             className,
           )}
           {...props}
@@ -57,7 +57,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
           {children}
         </select>
         <svg
-          className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-slate-400"
+          className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-slate-400 dark:text-slate-500"
           viewBox="0 0 20 20"
           fill="currentColor"
           aria-hidden="true"
@@ -78,19 +78,19 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
     return (
       <div className={cn("flex flex-col gap-1.5", containerClassName)}>
         {label ? (
-          <label htmlFor={selectId} className="text-sm font-medium text-slate-700">
+          <label htmlFor={selectId} className="text-sm font-medium text-slate-700 dark:text-slate-300">
             {label}
-            {required ? <span className="ml-0.5 text-red-600">*</span> : null}
+            {required ? <span className="ml-0.5 text-red-600 dark:text-red-400">*</span> : null}
           </label>
         ) : null}
         {select}
         {hint && !error ? (
-          <p id={hintId} className="text-xs text-slate-500">
+          <p id={hintId} className="text-xs text-slate-500 dark:text-slate-400">
             {hint}
           </p>
         ) : null}
         {error ? (
-          <p id={errorId} className="text-xs font-medium text-red-600">
+          <p id={errorId} className="text-xs font-medium text-red-600 dark:text-red-400">
             {error}
           </p>
         ) : null}
