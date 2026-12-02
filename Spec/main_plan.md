@@ -323,6 +323,7 @@ destinos                 (catálogo independiente: la bitácora guarda su snapsh
 - Cookie de sesión `httpOnly`; el JWT nunca se guarda en `localStorage`.
 - Hash bcrypt con costo 10–12; nunca se registra en logs ni se devuelve al cliente.
 - Mensajes de login genéricos para evitar enumeración de usuarios.
+- Autocompletado restringido en login, registro y recuperación: formulario y campo usuario con `autoComplete="off"`, contraseñas con `new-password` y sin identificadores genéricos `username`/`email`.
 - **Riesgo aceptado:** al restablecer solo con el nombre de usuario, cualquiera que lo conozca podría cambiar la contraseña. Mitigaciones previstas:
   - limitar intentos por usuario/IP (contador en servidor o tabla auxiliar),
   - registrar eventos de recuperación para auditoría,

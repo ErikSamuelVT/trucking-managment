@@ -78,12 +78,12 @@ export function RegistroForm() {
         </CardDescription>
       </CardHeader>
 
-      <form onSubmit={onSubmit} noValidate>
+      <form onSubmit={onSubmit} noValidate autoComplete="off">
         <CardContent className="flex flex-col gap-4">
           <Input
             label="Usuario"
             placeholder="rogelio"
-            autoComplete="username"
+            autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}
             hint="Mínimo 6 caracteres. Solo letras con acentos y números."

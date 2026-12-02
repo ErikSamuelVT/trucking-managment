@@ -213,6 +213,7 @@ Permite la autenticación sin uso de roles o privilegios, mediante el registro d
 - **RF-1.2 (Ingreso a los catálogoas):** El usuario debe poder acceder a los catálogos disponibles una vez que su usuario y contraseña hayan sido validados.
 - **RF-1.3 (Recuperación de contraseña ):** El usuario debe porder recuperar su contraseña en caso de que la haya olvidado. Simplemente con el usuario y solicitando una contraseña nueva.
 - **RF-1.4 (Usuario duplicado):** El usuario debe recibir una notificación en caso de que ingrese un usuario ya regristrado.
+- **RF-1.5 (Bloqueo de autocompletado en autenticación):** El formulario de inicio de sesión debe declarar `autoComplete="off"` y el campo Usuario debe usar `autoComplete="off"`, mientras que el campo Contraseña debe usar `autoComplete="new-password"` para evitar que el navegador despliegue usuarios o credenciales guardadas previamente. El mismo criterio se aplica al formulario de registro y a ambos pasos de recuperación de contraseña. Se conservan los nombres internos requeridos por React Hook Form y las Server Actions (`usuario`, `contrasena`, etc.), sin usar atributos genéricos como `username` o `email`, y sin agregar campos señuelo. El ajuste no altera la autenticación, las validaciones, la persistencia en Supabase ni el diseño responsive.
 
 ## 3. Estructura del Formulario/Tabla `cuentas`
 
@@ -247,6 +248,11 @@ Representa las cuentas registradas en la base de datos.
   - Se deben eliminar automáticamente los espacios en blanco al inicio y al final de cada campo (`trim`) antes de procesar o guardar.
 - **RN-1.4 (Normalización en Base de Datos):**
   - Al hacer clic en el botón de registrar/guardar, toda la información ingresada debe convertirse y almacenarse **en minúsculas** en la base de datos de Supabase.
+- **RN-1.5 (Autocompletado restringido):**
+  - Los formularios de login, registro y recuperación declaran `autoComplete="off"`.
+  - Los campos de usuario usan `autoComplete="off"` y los campos de contraseña usan `autoComplete="new-password"`.
+  - No se usan los identificadores genéricos `username` o `email` en los campos; se mantienen los nombres internos de React Hook Form.
+  - Esta configuración es solo de interfaz y no modifica el contrato de autenticación ni los datos almacenados.
 
 ## 6 Criterios de Aceptación (BDD / Gherkin)
 
@@ -286,6 +292,15 @@ Representa las cuentas registradas en la base de datos.
 - **Entonces** el sistema elimina los espacios al inicio y final, además de validar la contraseña mediante el hash
 - **Y** si todos los datos son correctos
 - **Entonces** se da acceso al catálogo del sistema
+
+### Escenario 5: Sin sugerencias de credenciales previas
+
+- **Dado** que el usuario abrió el formulario de inicio de sesión después de haber iniciado sesión antes en el mismo navegador
+- **Cuando** enfoca el campo Usuario
+- **Entonces** el navegador no despliega la lista de usuarios o credenciales guardadas previamente
+- **Y** el formulario declara `autoComplete="off"`, el campo Usuario usa `autoComplete="off"` y el campo Contraseña usa `autoComplete="new-password"`
+- **Y** los formularios de registro y recuperación aplican el mismo criterio
+- **Y** la autenticación con Supabase, las validaciones y el diseño responsive siguen funcionando sin cambios
 
 ---
 
