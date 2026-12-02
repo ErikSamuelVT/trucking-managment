@@ -2,11 +2,10 @@
 
 import { useMemo, useState } from "react";
 
-import { Button, Card, Input, useToast } from "@/components/ui";
+import { Button, Card, Input, Select, useToast } from "@/components/ui";
 import { useRealtimeCollection } from "@/hooks/use-realtime-collection";
 
 import { listarViajesAction } from "../actions/viaje.actions";
-import { normalizarTexto } from "../lib/refrigerado";
 import type { Viaje } from "../types";
 import { DeleteDialog } from "./delete-dialog";
 import { ViajeForm } from "./viaje-form";
@@ -28,6 +27,20 @@ function compararViajes(a: Viaje, b: Viaje): number {
   );
 }
 
+function capitalizar(texto: string): string {
+  return texto
+    .trim()
+    .replace(/\s+/g, " ")
+    .split(" ")
+    .map((palabra) =>
+      palabra
+        ? palabra.charAt(0).toLocaleUpperCase("es") +
+          palabra.slice(1).toLocaleLowerCase("es")
+        : palabra,
+    )
+    .join(" ");
+}
+
 export function ViajesClient({
   initialData,
   operadores,
@@ -35,7 +48,9 @@ export function ViajesClient({
   destinos,
 }: ViajesClientProps) {
   const { toast } = useToast();
-  const [busqueda, setBusqueda] = useState("");
+  const [filtroFecha, setFiltroFecha] = useState("");
+  const [filtroOperador, setFiltroOperador] = useState("");
+  const [filtroUnidad, setFiltroUnidad] = useState("");
   const [pagina, setPagina] = useState(1);
   const [formOpen, setFormOpen] = useState(false);
   const [editando, setEditando] = useState<Viaje | null>(null);
@@ -47,21 +62,32 @@ export function ViajesClient({
     reload: listarViajesAction,
   });
 
+  const opcionesOperadores = useMemo(
+    () =>
+      Array.from(new Set(items.map((viaje) => viaje.operador_id))).sort(
+        (a, b) => a.localeCompare(b, "es"),
+      ),
+    [items],
+  );
+
+  const opcionesUnidades = useMemo(
+    () =>
+      Array.from(new Set(items.map((viaje) => viaje.unidad_id))).sort(
+        (a, b) => a.localeCompare(b, "es"),
+      ),
+    [items],
+  );
+
   const viajesFiltrados = useMemo(() => {
-    const termino = normalizarTexto(busqueda.trim());
-
     return items
-      .filter((viaje) => {
-        if (!termino) {
-          return true;
-        }
-
-        return normalizarTexto(
-          `${viaje.fecha} ${viaje.operador_id} ${viaje.unidad_id} ${viaje.destino_id} ${viaje.numero_tiros ?? ""}`,
-        ).includes(termino);
-      })
+      .filter(
+        (viaje) =>
+          (!filtroFecha || viaje.fecha === filtroFecha) &&
+          (!filtroOperador || viaje.operador_id === filtroOperador) &&
+          (!filtroUnidad || viaje.unidad_id === filtroUnidad),
+      )
       .sort(compararViajes);
-  }, [items, busqueda]);
+  }, [items, filtroFecha, filtroOperador, filtroUnidad]);
 
   const totalPaginas = Math.max(
     1,
@@ -92,6 +118,13 @@ export function ViajesClient({
     setItems((current) => current.filter((item) => item.id !== id));
   }
 
+  function limpiarFiltros() {
+    setFiltroFecha("");
+    setFiltroOperador("");
+    setFiltroUnidad("");
+    setPagina(1);
+  }
+
   function abrirNuevo() {
     setEditando(null);
     setFormOpen(true);
@@ -115,7 +148,7 @@ export function ViajesClient({
   const mensajeVacio =
     items.length === 0
       ? "Aún no hay viajes registrados en la bitácora."
-      : "No hay viajes que coincidan con la búsqueda.";
+      : "No hay viajes que coincidan con los filtros.";
 
   return (
     <>
@@ -148,16 +181,59 @@ export function ViajesClient({
             </Button>
           </div>
 
-          <Input
-            type="search"
-            placeholder="Buscar por fecha, operador, unidad o destino..."
-            autoComplete="off"
-            value={busqueda}
-            onChange={(event) => {
-              setBusqueda(event.target.value);
-              setPagina(1);
-            }}
-          />
+          <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-end">
+            <Input
+              label="Fecha"
+              type="date"
+              autoComplete="off"
+              value={filtroFecha}
+              onChange={(event) => {
+                setFiltroFecha(event.target.value);
+                setPagina(1);
+              }}
+              containerClassName="w-full md:min-w-40 md:flex-1"
+            />
+            <Select
+              label="Operador"
+              value={filtroOperador}
+              onChange={(event) => {
+                setFiltroOperador(event.target.value);
+                setPagina(1);
+              }}
+              containerClassName="w-full md:min-w-44 md:flex-1"
+            >
+              <option value="">Todos los operadores</option>
+              {opcionesOperadores.map((operador) => (
+                <option key={operador} value={operador}>
+                  {capitalizar(operador)}
+                </option>
+              ))}
+            </Select>
+            <Select
+              label="Unidad"
+              value={filtroUnidad}
+              onChange={(event) => {
+                setFiltroUnidad(event.target.value);
+                setPagina(1);
+              }}
+              containerClassName="w-full md:min-w-40 md:flex-1"
+            >
+              <option value="">Todas las unidades</option>
+              {opcionesUnidades.map((unidad) => (
+                <option key={unidad} value={unidad}>
+                  {unidad.toLocaleUpperCase("es")}
+                </option>
+              ))}
+            </Select>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={limpiarFiltros}
+              className="w-full md:w-auto"
+            >
+              Limpiar filtros
+            </Button>
+          </div>
 
           <ViajesTable
             viajes={viajesPagina}

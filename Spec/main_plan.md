@@ -466,7 +466,7 @@ Total de viajes: 5
 | **0. Fundaciones** | Proyecto Next.js + TypeScript + Tailwind, componentes base propios, estructura de carpetas, Supabase local/cloud, tipos generados, CI | — | Compila; lint y typecheck limpios; conexión a Supabase verificada |
 | **1. Autenticación** | Tabla `cuentas`, hash bcrypt, registro, login, recuperación sin correo, JWT + cookie, middleware, RLS, `/api/sesion/token` | 0 | Escenarios 1–4 del Módulo 1 + recuperación con usuario inexistente |
 | **2. Catálogos** | Operadores, Unidades y Destinos: CRUD, validaciones, borrado real de los tres catálogos, Realtime, responsive | 1 | Gherkin de Módulos 2, 3 y 4 |
-| **3. Bitácora** | CRUD, selects dinámicos, campo condicional de tiros, snapshots históricos, Realtime | 2 | Escenarios 1–5 del Módulo 5 |
+| **3. Bitácora** | CRUD, selects dinámicos, campo condicional de tiros, snapshots históricos, filtros por fecha/operador/unidad, Realtime | 2 | Escenarios 1–6 del Módulo 5 |
 | **4. Nóminas** | RPC de resumen, tarifas A/B, plantilla de texto, copiado, limpieza, validación de fechas, Realtime | 3 | Escenarios 1–8 del Módulo 6 |
 | **5. Estadísticas** | RPC dinámica, caché local, KPIs, cuatro tablas de viajes, dos tablas de kilómetros, porcentajes, paginación, Realtime | 3 | Escenarios 1–11 del Módulo 7 |
 | **6. Cierre** | E2E Playwright, pruebas negativas de RLS, accesibilidad, despliegue | 1–5 | Suite completa en verde |
@@ -541,7 +541,7 @@ La arquitectura se mantiene dentro de los planes gratuitos con estas condiciones
   - contraseña nunca visible ni almacenada en claro; cookie de sesión `httpOnly`;
   - ningún formulario o ruta menciona correo electrónico.
 - **Catálogos:** alta, consulta, edición, eliminación lógica con confirmación, validaciones de formato y unicidad.
-- **Bitácora:** selects precargados con "Seleccionar opción", campo de tiros condicional, edición y eliminación con confirmación.
+- **Bitácora:** selects precargados con "Seleccionar opción", campo de tiros condicional, filtros exactos por fecha, operador y unidad con limpieza y paginación estable, edición y eliminación con confirmación.
 - **Nóminas:** estado inicial, generación por rango, tarifas A/B, validación de fechas obligatorias y rango invertido, copiado al portapapeles, limpieza completa de la vista y actualización Realtime con *debounce*.
 - **Estadísticas:** KPIs globales, desgloses con porcentaje de un decimal, filtro de tiros sobre viajes refrigerados, placas en mayúsculas, kilómetros por operador y unidad, paginación, caché local de 5 minutos, botón `Actualizar` y Realtime con *debounce*.
 
