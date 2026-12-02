@@ -78,12 +78,12 @@ export function LoginForm() {
         </CardDescription>
       </CardHeader>
 
-      <form onSubmit={onSubmit} noValidate>
+      <form onSubmit={onSubmit} noValidate autoComplete="off">
         <CardContent className="flex flex-col gap-4">
           <Input
             label="Usuario"
             placeholder="rogelio"
-            autoComplete="username"
+            autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}
             error={errors.usuario?.message}
@@ -94,7 +94,7 @@ export function LoginForm() {
             label="Contraseña"
             type="password"
             placeholder="Tu contraseña"
-            autoComplete="current-password"
+            autoComplete="new-password"
             error={errors.contrasena?.message}
             {...register("contrasena")}
           />
