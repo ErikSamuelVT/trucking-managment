@@ -119,11 +119,11 @@ export function RegistroForm() {
           >
             Registrar
           </Button>
-          <p className="text-center text-sm text-slate-500">
+          <p className="text-center text-sm text-slate-500 dark:text-slate-400">
             ¿Ya tienes cuenta?{" "}
             <Link
               href="/login"
-              className="font-medium text-brand-700 underline-offset-4 hover:underline"
+              className="font-medium text-brand-700 underline-offset-4 hover:underline dark:text-brand-400"
             >
               Inicia sesión
             </Link>

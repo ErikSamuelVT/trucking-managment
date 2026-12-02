@@ -176,10 +176,10 @@ export function EstadisticasClient() {
           <EstadisticasSkeleton />
         ) : (
           <Card className="flex flex-col items-center gap-3 p-10 text-center">
-            <p className="text-base font-semibold text-slate-900">
+            <p className="text-base font-semibold text-slate-900 dark:text-slate-100">
               No se pudieron cargar las estadísticas
             </p>
-            <p className="max-w-sm text-sm text-slate-500">
+            <p className="max-w-sm text-sm text-slate-500 dark:text-slate-400">
               {error ?? "Revisa tu conexión e intenta de nuevo."}
             </p>
             <Button type="button" onClick={actualizar}>
@@ -230,10 +230,10 @@ export function EstadisticasClient() {
 
           <section className="flex flex-col gap-4">
             <div className="flex flex-col gap-1">
-              <h3 className="text-xl leading-none font-bold tracking-tight text-slate-900">
+              <h3 className="text-xl leading-none font-bold tracking-tight text-slate-900 dark:text-slate-100">
                 Kilómetros recorridos
               </h3>
-              <p className="text-sm text-slate-500">
+              <p className="text-sm text-slate-500 dark:text-slate-400">
                 Kilometraje histórico acumulado por cada operador y unidad.
               </p>
             </div>

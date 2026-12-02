@@ -5,19 +5,19 @@ import { cn } from "@/lib/utils/cn";
 
 const variantStyles = {
   primary:
-    "bg-brand-600 text-white shadow-sm hover:bg-brand-700 focus-visible:outline-brand-600 disabled:bg-brand-300",
+    "bg-brand-600 text-white shadow-sm hover:bg-brand-700 focus-visible:outline-brand-600 disabled:bg-brand-300 dark:disabled:bg-brand-900 dark:disabled:text-brand-300",
   secondary:
-    "bg-slate-100 text-slate-900 hover:bg-slate-200 focus-visible:outline-slate-500 disabled:bg-slate-100 disabled:text-slate-400",
+    "bg-slate-100 text-slate-900 hover:bg-slate-200 focus-visible:outline-slate-500 disabled:bg-slate-100 disabled:text-slate-400 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 dark:disabled:bg-slate-800 dark:disabled:text-slate-500",
   outline:
-    "border border-slate-300 bg-white text-slate-700 shadow-sm hover:bg-slate-50 focus-visible:outline-slate-500 disabled:text-slate-400",
+    "border border-slate-300 bg-white text-slate-700 shadow-sm hover:bg-slate-50 focus-visible:outline-slate-500 disabled:text-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:disabled:text-slate-500",
   ghost:
-    "text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-slate-500 disabled:text-slate-400",
+    "text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-slate-500 disabled:text-slate-400 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100 dark:disabled:text-slate-600",
   edit:
-    "text-sky-600 hover:bg-sky-50 hover:text-sky-700 focus-visible:outline-sky-500",
+    "text-sky-600 hover:bg-sky-50 hover:text-sky-700 focus-visible:outline-sky-500 dark:text-sky-400 dark:hover:bg-sky-950 dark:hover:text-sky-300",
   delete:
-    "text-red-600 hover:bg-red-50 hover:text-red-700 focus-visible:outline-red-500",
+    "text-red-600 hover:bg-red-50 hover:text-red-700 focus-visible:outline-red-500 dark:text-red-400 dark:hover:bg-red-950 dark:hover:text-red-300",
   danger:
-    "bg-red-600 text-white shadow-sm hover:bg-red-700 focus-visible:outline-red-600 disabled:bg-red-300",
+    "bg-red-600 text-white shadow-sm hover:bg-red-700 focus-visible:outline-red-600 disabled:bg-red-300 dark:disabled:bg-red-900 dark:disabled:text-red-300",
 } as const;
 
 const sizeStyles = {

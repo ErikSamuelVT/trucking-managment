@@ -9,6 +9,7 @@ import {
   type SVGProps,
 } from "react";
 
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Button } from "@/components/ui";
 import { cn } from "@/lib/utils/cn";
 import { cerrarSesion } from "@/modules/auth/actions/sesion.actions";
@@ -242,7 +243,7 @@ function NavItemRow({
         disabled
         title="Próximamente"
         className={cn(
-          "inline-flex cursor-not-allowed items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap text-slate-600",
+          "inline-flex cursor-not-allowed items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap text-slate-600 dark:text-slate-400",
           fullWidth && "w-full",
         )}
       >
@@ -261,12 +262,17 @@ function NavItemRow({
       className={cn(
         "inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors",
         activo
-          ? "bg-white text-brand-700 shadow-sm ring-1 ring-slate-200"
-          : "text-slate-600 hover:bg-slate-200/60 hover:text-slate-800",
+          ? "bg-white text-brand-700 shadow-sm ring-1 ring-slate-200 dark:bg-slate-800 dark:text-brand-300 dark:ring-slate-700"
+          : "text-slate-600 hover:bg-slate-200/60 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-slate-100",
         fullWidth && "w-full",
       )}
     >
-      <Icon className={cn("size-4", activo ? "text-brand-600" : "")} />
+      <Icon
+        className={cn(
+          "size-4",
+          activo ? "text-brand-600 dark:text-brand-400" : "",
+        )}
+      />
       <span>{item.label}</span>
     </Link>
   );
@@ -277,7 +283,7 @@ export function DashboardNav() {
 
   return (
     <nav aria-label="Módulos" className="w-full">
-      <ul className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1 md:justify-center">
+      <ul className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1 md:justify-center dark:border-slate-800 dark:bg-slate-950">
         {NAV_ITEMS.map((item) => (
           <li key={item.href} className="shrink-0">
             <NavItemRow item={item} activo={esActivo(pathname, item.href)} />
@@ -314,12 +320,12 @@ export function DashboardMobileNav() {
           aria-expanded={abierto}
           aria-controls="menu-movil"
           aria-label="Abrir menú"
-          className="absolute left-4 inline-flex size-9 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-sm transition-colors hover:bg-slate-100"
+          className="absolute left-4 inline-flex size-9 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-sm transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
         >
           <IconoMenu className="size-5" />
         </button>
 
-        <p className="truncate text-xl font-bold tracking-tight text-brand-700">
+        <p className="truncate text-xl font-bold tracking-tight text-brand-700 dark:text-brand-400">
           TruckingControl
         </p>
       </div>
@@ -330,19 +336,19 @@ export function DashboardMobileNav() {
           role="dialog"
           aria-modal="true"
           aria-label="Menú de navegación"
-          className="fixed inset-0 z-50 flex flex-col bg-white md:hidden"
+          className="fixed inset-0 z-50 flex flex-col bg-white md:hidden dark:bg-slate-950"
         >
-          <div className="relative flex shrink-0 items-center justify-center border-b border-slate-200 px-4 py-3">
+          <div className="relative flex shrink-0 items-center justify-center border-b border-slate-200 px-4 py-3 dark:border-slate-800">
             <button
               type="button"
               onClick={() => setAbierto(false)}
               aria-label="Cerrar menú"
-              className="absolute left-4 inline-flex size-9 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-sm transition-colors hover:bg-slate-100"
+              className="absolute left-4 inline-flex size-9 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-sm transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               <IconoCerrar className="size-5" />
             </button>
 
-            <p className="truncate text-xl font-bold tracking-tight text-brand-700">
+            <p className="truncate text-xl font-bold tracking-tight text-brand-700 dark:text-brand-400">
               TruckingControl
             </p>
           </div>
@@ -351,7 +357,7 @@ export function DashboardMobileNav() {
             aria-label="Módulos"
             className="flex-1 overflow-y-auto overscroll-contain px-4 py-4"
           >
-            <ul className="flex flex-col gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1">
+            <ul className="flex flex-col gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900">
               {NAV_ITEMS.map((item) => (
                 <li key={item.href} className="w-full">
                   <NavItemRow
@@ -365,12 +371,13 @@ export function DashboardMobileNav() {
             </ul>
           </nav>
 
-          <div className="shrink-0 border-t border-slate-200 px-4 py-4">
-            <form action={cerrarSesion}>
+          <div className="flex shrink-0 items-center gap-2 border-t border-slate-200 px-4 py-4 dark:border-slate-800">
+            <form action={cerrarSesion} className="min-w-0 flex-1">
               <Button type="submit" variant="outline" className="w-full">
                 Cerrar sesión
               </Button>
             </form>
+            <ThemeToggle />
           </div>
         </div>
       ) : null}

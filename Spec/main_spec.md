@@ -98,6 +98,12 @@ Los botones de acción de las tablas deben ser minimalistas, basados en íconos,
 - **UI-27 (Menú hamburguesa a pantalla completa):** Al desplegarse, el menú móvil se presenta como un drawer fijo (`fixed inset-0`) que ocupa el 100% del ancho y alto de la pantalla, cubriendo todo el contenido inferior con una capa de navegación independiente. Incluye una barra superior propia con el botón de cierre (`X`) accesible y la marca `TruckingControl` centrada. El cuerpo muestra una lista vertical con todas las secciones (`Operadores`, `Unidades`, `Destinos`, `Bitácora`, `Nómina`, `Estadísticas`), conservando los mismos estilos de la sección activa (bloque blanco con texto e ícono en azul) e inactivas (texto e ícono en gris obscuro sobre fondo gris claro), con desplazamiento interno si el contenido excede la altura. Al fondo del drawer se muestra el botón `Cerrar sesión`, siempre visible. El menú se cierra al pulsar la `X` o al seleccionar una sección disponible, y el scroll del documento de fondo queda bloqueado mientras está abierto.
 - **UI-28 (Cuerpo móvil):** En pantallas menores a `md` el título de la sección se oculta y el botón de acción principal y el input de búsqueda se disponen en columna (`flex-col`), ocupando ambos el 100% del ancho del contenedor con un espaciado uniforme (`gap`).
 - **UI-29 (Cuerpo de escritorio):** A partir de `md` se conserva la estructura de escritorio: título de la sección a la izquierda, botón de acción principal a la derecha e input de búsqueda a ancho completo debajo.
+- **UI-30 (Tema inicial y persistencia):** Mientras el usuario no haya elegido un tema manualmente, la interfaz sigue la preferencia del sistema operativo (`prefers-color-scheme`). Si el sistema cambia de tema y no existe una elección manual, la interfaz se actualiza en consecuencia. La elección manual se guarda en `localStorage` bajo la clave `tc:theme` con los valores `light` o `dark` y prevalece sobre el sistema en recargas y sesiones posteriores. Esta preferencia no se persiste en Supabase ni altera la estructura de datos.
+- **UI-31 (Prevención de destellos):** Antes del primer renderizado se ejecuta un script en línea desde el layout raíz que lee `localStorage` y `prefers-color-scheme`, aplica o retira la clase `dark` en el elemento `<html>` y ajusta `color-scheme` para que el navegador pinte desde el inicio con el tema correcto. El elemento `<html>` declara `suppressHydrationWarning` para permitir esta inicialización previa a la hidratación.
+- **UI-32 (Interruptor accesible):** El tema se alterna con un botón de ícono con variante `outline`, ícono de luna en modo claro y de sol en modo oscuro, `cursor-pointer`, hover, foco visible, `aria-label="Alternar modo claro y oscuro"` y `title` equivalente. En escritorio se ubica en el header junto a `Cerrar sesión`; en móvil, al pie del menú hamburguesa junto a `Cerrar sesión`; en las pantallas de autenticación se ubica en la esquina superior derecha.
+- **UI-33 (Cobertura del modo oscuro):** El modo oscuro cubre Autenticación y los seis módulos (`Operadores`, `Unidades`, `Destinos`, `Bitácora`, `Nómina` y `Estadísticas`), incluyendo tablas, filtros, tarjetas, formularios, modales, tooltips, paginación, toasts, esqueletos de carga y estados vacíos. La estrategia es basada en clase (`.dark`) con la variante `dark:` de Tailwind aplicada en los componentes compartidos y en los ajustes específicos de cada módulo.
+- **UI-34 (Paleta oscura y reglas conservadas):** En modo oscuro el fondo general usa tonos `slate-950`, las superficies (tarjetas, header, inputs, modales y tablas) usan `slate-900`, los bordes `slate-800`/`slate-700` y los textos `slate-100`/`slate-300`/`slate-400`, conservando contraste suficiente. Los botones de acción principal y destructiva mantienen sus colores sólidos con hover; la página activa de la paginación sigue como texto plano sin fondo azul; la tabla de Bitácora conserva su altura mínima de cinco registros; el diseño responsive se mantiene en escritorio y móvil.
+- **UI-35 (Alcance documental):** Las reglas UI-30 a UI-34 son transversales y aplican a todos los módulos y a las pantallas de autenticación, sin modificar las secciones ni los registros persistidos en Supabase.
 
 ## 6. Criterios de Aceptación (BDD / Gherkin)
 
@@ -178,6 +184,19 @@ Los botones de acción de las tablas deben ser minimalistas, basados en íconos,
 - **Y** la tabla se muestra dentro de un contenedor con desplazamiento horizontal (`overflow-x-auto`), conservando su altura mínima y estructura
 - **Y** en pantallas de escritorio (`>= md`) se mantiene el título a la izquierda, el botón a la derecha y el input de búsqueda a ancho completo
 
+### Escenario 9: Modo oscuro y preferencia del usuario
+
+- **Dado** que el usuario abre la aplicación sin una preferencia manual guardada
+- **Cuando** su sistema operativo prefiere el modo oscuro
+- **Entonces** la interfaz se muestra en modo oscuro desde el primer renderizado, sin destellos del tema claro
+- **Y** si su sistema prefiere el modo claro, la interfaz se muestra en modo claro
+- **Cuando** el usuario pulsa el interruptor de tema
+- **Entonces** la interfaz alterna entre claro y oscuro con transición de color
+- **Y** la elección se guarda en `localStorage` bajo `tc:theme` y prevalece tras recargar o en una sesión posterior
+- **Y** el interruptor conserva `aria-label`, tooltip, foco visible y `cursor-pointer`
+- **Y** el modo oscuro se aplica en Autenticación, Operadores, Unidades, Destinos, Bitácora, Nómina y Estadísticas, incluyendo tablas, filtros, tarjetas, formularios, modales y paginación
+- **Y** la página activa sigue sin fondo azul, la tabla de Bitácora conserva su altura mínima y no se altera ningún dato de Supabase
+
 ---
 
 # Módulo 1 - Autenticación
@@ -185,6 +204,8 @@ Los botones de acción de las tablas deben ser minimalistas, basados en íconos,
 ## 1. Descripción
 
 Permite la autenticación sin uso de roles o privilegios, mediante el registro de una cuenta que requiere un usuario y una contraseña para el ingreso a los catálogos disponibles. Esta cuenta persiste en Supabase.
+
+> **Alcance descartado (decisión del cliente):** La integración de correos transaccionales, incluido Resend, queda descartada en esta etapa. No se implementan envíos de correo, verificación por correo, enlaces mágicos ni recuperación de contraseña por correo. La recuperación se mantiene con usuario y nueva contraseña, sin correo, y no se agregan tablas, columnas, claves ni dependencias relacionadas en Supabase.
 
 ## 2 Requisitos Funcionales (RF)
 

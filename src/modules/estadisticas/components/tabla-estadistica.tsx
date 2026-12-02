@@ -46,10 +46,10 @@ export function TablaEstadistica({
   return (
     <Card className="flex flex-col p-5">
       <div className="flex flex-col gap-1">
-        <h3 className="text-base leading-none font-semibold tracking-tight text-slate-900">
+        <h3 className="text-base leading-none font-semibold tracking-tight text-slate-900 dark:text-slate-100">
           {titulo}
         </h3>
-        <p className="text-sm text-slate-500">{descripcion}</p>
+        <p className="text-sm text-slate-500 dark:text-slate-400">{descripcion}</p>
       </div>
 
       <div className="mt-4">
@@ -71,7 +71,7 @@ export function TablaEstadistica({
               <TableRow className="hover:bg-transparent">
                 <TableCell
                   colSpan={4}
-                  className="py-8 text-center text-sm text-slate-500"
+                  className="py-8 text-center text-sm text-slate-500 dark:text-slate-400"
                 >
                   {mensajeVacio}
                 </TableCell>
@@ -79,16 +79,16 @@ export function TablaEstadistica({
             ) : (
               visibles.map((fila, indice) => (
                 <TableRow key={`${fila.etiqueta}-${fila.viajes}`}>
-                  <TableCell className="hidden text-slate-500 tabular-nums sm:table-cell">
+                  <TableCell className="hidden text-slate-500 dark:text-slate-400 tabular-nums sm:table-cell">
                     {inicio + indice + 1}
                   </TableCell>
-                  <TableCell className="font-medium break-words text-slate-900">
+                  <TableCell className="font-medium break-words text-slate-900 dark:text-slate-100">
                     {formatearEtiqueta(fila.etiqueta)}
                   </TableCell>
-                  <TableCell className="text-right text-slate-700 tabular-nums">
+                  <TableCell className="text-right text-slate-700 dark:text-slate-300 tabular-nums">
                     {formatearNumero(fila.viajes)}
                   </TableCell>
-                  <TableCell className="text-right text-slate-700 tabular-nums">
+                  <TableCell className="text-right text-slate-700 dark:text-slate-300 tabular-nums">
                     {formatearPorcentaje(fila.porcentaje)}
                   </TableCell>
                 </TableRow>
@@ -98,8 +98,8 @@ export function TablaEstadistica({
         </Table>
       </div>
 
-      <div className="mt-auto flex flex-col gap-3 border-t border-slate-200 pt-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-slate-500" aria-live="polite">
+      <div className="mt-auto flex flex-col gap-3 border-t border-slate-200 dark:border-slate-800 pt-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-slate-500 dark:text-slate-400" aria-live="polite">
           {`Mostrando ${visibles.length} de ${total} ${
             total === 1 ? "registro" : "registros"
           }`}

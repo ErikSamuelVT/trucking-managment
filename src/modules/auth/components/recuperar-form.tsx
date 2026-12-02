@@ -139,8 +139,8 @@ export function RecuperarForm() {
       {usuarioVerificado ? (
         <form onSubmit={onRestablecerContrasena} noValidate>
           <CardContent className="flex flex-col gap-4">
-            <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-              <p className="text-sm text-slate-700">
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
+              <p className="text-sm text-slate-700 dark:text-slate-300">
                 Usuario:{" "}
                 <span className="font-semibold">{usuarioVerificado}</span>
               </p>
@@ -172,10 +172,10 @@ export function RecuperarForm() {
               {...registrarContrasena("confirmarContrasena")}
             />
 
-            <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-slate-600">
+            <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
               <input
                 type="checkbox"
-                className="size-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                className="size-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500 dark:border-slate-600 dark:bg-slate-900"
                 checked={mostrarContrasena}
                 onChange={(event) =>
                   setMostrarContrasena(event.target.checked)
@@ -193,10 +193,10 @@ export function RecuperarForm() {
             >
               Actualizar contraseña
             </Button>
-            <p className="text-center text-sm text-slate-500">
+            <p className="text-center text-sm text-slate-500 dark:text-slate-400">
               <Link
                 href="/login"
-                className="font-medium text-brand-700 underline-offset-4 hover:underline"
+                className="font-medium text-brand-700 underline-offset-4 hover:underline dark:text-brand-400"
               >
                 Volver a iniciar sesión
               </Link>
@@ -225,10 +225,10 @@ export function RecuperarForm() {
             >
               Continuar
             </Button>
-            <p className="text-center text-sm text-slate-500">
+            <p className="text-center text-sm text-slate-500 dark:text-slate-400">
               <Link
                 href="/login"
-                className="font-medium text-brand-700 underline-offset-4 hover:underline"
+                className="font-medium text-brand-700 underline-offset-4 hover:underline dark:text-brand-400"
               >
                 Volver a iniciar sesión
               </Link>

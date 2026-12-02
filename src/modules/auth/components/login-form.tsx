@@ -102,7 +102,7 @@ export function LoginForm() {
           <div className="flex justify-end">
             <Link
               href="/recuperar"
-              className="text-sm font-medium text-brand-700 underline-offset-4 hover:underline"
+              className="text-sm font-medium text-brand-700 underline-offset-4 hover:underline dark:text-brand-400"
             >
               ¿Olvidaste tu contraseña?
             </Link>
@@ -113,11 +113,11 @@ export function LoginForm() {
           <Button type="submit" isLoading={isPending} loadingText="Ingresando…">
             Ingresar
           </Button>
-          <p className="text-center text-sm text-slate-500">
+          <p className="text-center text-sm text-slate-500 dark:text-slate-400">
             ¿No tienes cuenta?{" "}
             <Link
               href="/registro"
-              className="font-medium text-brand-700 underline-offset-4 hover:underline"
+              className="font-medium text-brand-700 underline-offset-4 hover:underline dark:text-brand-400"
             >
               Regístrate
             </Link>
