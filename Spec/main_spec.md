@@ -622,10 +622,12 @@ Permite la gestión (alta, consulta, edición y eliminación) de los viajes real
   - **Editar:** Carga los datos del viaje seleccionado en el formulario para su modificación.
   - **Eliminar:** Muestra un modal de confirmación antes de borrar el registro.
 - **RF-5.4 (Filtros de Bitácora):**
-  - El usuario debe poder filtrar los viajes por **fecha exacta**, **operador** y **unidad**. La fecha no funciona como rango.
+  - El usuario debe poder filtrar los viajes por **rango de fechas** (`Fecha inicio` y `Fecha fin`), **operador** y **unidad**.
+  - El rango es inclusivo: `fecha >= Fecha inicio` y `fecha <= Fecha fin`. Se puede usar solo `Fecha inicio`, solo `Fecha fin` o ambos límites.
   - Las opciones de operador y unidad se construyen con los valores únicos presentes en los viajes cargados de la bitácora, incluidos los snapshots históricos de catálogos eliminados.
   - El filtrado se aplica de inmediato al cambiar cualquier criterio y regresa automáticamente a la página 1.
-  - El botón `Limpiar filtros` restablece los tres criterios y regresa a la página 1.
+  - El botón `Limpiar filtros` restablece las dos fechas, el operador y la unidad, y regresa a la página 1.
+  - Si `Fecha inicio` es posterior a `Fecha fin`, se muestra un aviso y no se aplica el rango de fechas; operador y unidad mantienen su filtro.
 
 ## 3. Estructura del Formulario/Tabla (`bitacora_viajes`)
 
@@ -665,10 +667,11 @@ Permite la gestión (alta, consulta, edición y eliminación) de los viajes real
   - La bitácora guarda snapshots de texto: `operador_id` con `"nombre apellido_paterno"`, `unidad_id` con las placas y `destino_id` con el nombre del destino.
   - No mantiene llaves foráneas hacia `operadores`, `unidades` ni `destinos`.
   - Si cualquiera de esos registros se elimina físicamente del catálogo, los viajes históricos permanecen consultables y se incluyen en nóminas y estadísticas.
-- **RN-5.5 (Filtros exactos y paginación):**
-  - La fecha se compara por igualdad exacta con `fecha`; no se interpreta como rango.
+- **RN-5.5 (Filtros por rango y paginación):**
+  - `Fecha inicio` y `Fecha fin` se comparan de forma inclusiva contra la columna `fecha` (`>=` y `<=` respectivamente), usando el formato `YYYY-MM-DD`.
   - Operador y unidad se comparan por igualdad exacta contra los snapshots `operador_id` y `unidad_id`.
   - Un filtro vacío no restringe resultados. Los filtros activos se combinan con AND.
+  - Si `Fecha inicio` es posterior a `Fecha fin`, el rango de fechas se ignora por completo y se muestra una notificación de advertencia; no se invierten las fechas ni se vacía la tabla por ese motivo.
   - El filtrado es local sobre los viajes cargados; no altera datos ni agrega campos en Supabase.
   - Cada cambio de filtro o limpieza regresa a la página 1, mantiene 5 registros por página y conserva la altura mínima de la tabla aunque haya menos de 5 filas.
 
@@ -677,7 +680,7 @@ Permite la gestión (alta, consulta, edición y eliminación) de los viajes real
 La sección Bitácora hereda estrictamente la plantilla maestra definida en las reglas UI-19 a UI-29 y en el Módulo 2 (Operadores):
 
 - **Controles superiores:** el título `Bitácora` se oculta en pantallas menores a `md`. El botón principal `Nuevo Viaje` ocupa el 100% del ancho en móvil; desde `md` el título queda a la izquierda y el botón a la derecha.
-- **Filtros:** debajo de los controles superiores se muestra una barra con `Fecha` (selector de fecha exacta), `Operador` y `Unidad` (selects con `Todos los operadores` y `Todas las unidades` como opción sin restricción), más el botón `Limpiar filtros` con variante `outline`. En móvil se apilan al 100%; desde `md` se alinean horizontalmente con salto de línea si el ancho no alcanza, manteniendo el botón al costado de los filtros.
+- **Filtros:** debajo de los controles superiores se muestra una barra con `Fecha inicio` y `Fecha fin` (selectores de fecha), `Operador` y `Unidad` (selects con `Todos los operadores` y `Todas las unidades` como opción sin restricción), más el botón `Limpiar filtros` con variante `outline`. En móvil se apilan al 100%; desde `md` se alinean horizontalmente con salto de línea si el ancho no alcanza, manteniendo el botón al costado de los filtros. Se conservan los estilos de modo claro/oscuro existentes.
 - **Tabla:** columnas `N°`, `Fecha`, `Operador`, `Unidad`, `Destino`, `Tiros` y `Acciones`. Se muestra dentro de un contenedor con desplazamiento horizontal (`overflow-x-auto`), alto mínimo estable de `220px` y un máximo de 5 registros por página. La columna `Tiros` siempre está visible y muestra `—` cuando el viaje no tiene tiros. La paginación inferior usa números limpios y el conteo `Mostrando X de Y`.
 - **Orden:** los viajes se muestran por fecha descendente y, en empate, por creación más reciente.
 - **Acciones de fila:** se conserva la plantilla de Operadores: íconos de editar (azul) y eliminar (rojo) con tooltip, hover tenue y `cursor-pointer`.
@@ -733,15 +736,20 @@ La sección Bitácora hereda estrictamente la plantilla maestra definida en las 
 - **Entonces** el sistema elimina el registro de Supabase
 - **Y** actualiza la tabla removiendo la fila correspondiente
 
-### Escenario 6: Filtros por fecha, operador y unidad
+### Escenario 6: Filtros por rango de fechas, operador y unidad
 
 - **Dado** que el usuario está en la sección Bitácora con viajes registrados
-- **Cuando** selecciona una fecha exacta, un operador o una unidad en la barra de filtros
+- **Cuando** selecciona `Fecha inicio`, `Fecha fin`, un operador o una unidad en la barra de filtros
 - **Entonces** la tabla muestra únicamente los viajes que cumplen todos los criterios activos
-- **Y** regresa automáticamente a la página 1
+- **Y** el rango de fechas es inclusivo: incluye los viajes con `fecha` igual a `Fecha inicio` y a `Fecha fin`, y también los intermedios
+- **Y** funciona con solo `Fecha inicio`, solo `Fecha fin` o con ambos límites
+- **Y** regresa automáticamente a la página 1 al cambiar cualquier criterio
 - **Y** las opciones de operador y unidad incluyen los valores históricos de la bitácora
+- **Cuando** `Fecha inicio` es posterior a `Fecha fin`
+- **Entonces** se muestra una notificación de advertencia
+- **Y** el rango de fechas no se aplica; operador y unidad conservan su filtro
 - **Cuando** pulsa `Limpiar filtros`
-- **Entonces** se restablecen los tres criterios
+- **Entonces** se restablecen las dos fechas, el operador y la unidad
 - **Y** la tabla vuelve a mostrar todos los viajes desde la página 1
 - **Y** la altura de la tabla se mantiene estable aunque la página tenga menos de 5 registros
 

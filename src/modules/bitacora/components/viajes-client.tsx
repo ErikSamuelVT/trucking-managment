@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Button, Card, Input, Select, useToast } from "@/components/ui";
 import { useRealtimeCollection } from "@/hooks/use-realtime-collection";
@@ -48,7 +48,8 @@ export function ViajesClient({
   destinos,
 }: ViajesClientProps) {
   const { toast } = useToast();
-  const [filtroFecha, setFiltroFecha] = useState("");
+  const [filtroFechaInicio, setFiltroFechaInicio] = useState("");
+  const [filtroFechaFin, setFiltroFechaFin] = useState("");
   const [filtroOperador, setFiltroOperador] = useState("");
   const [filtroUnidad, setFiltroUnidad] = useState("");
   const [pagina, setPagina] = useState(1);
@@ -78,16 +79,44 @@ export function ViajesClient({
     [items],
   );
 
+  const rangoInvertido = Boolean(
+    filtroFechaInicio &&
+      filtroFechaFin &&
+      filtroFechaInicio > filtroFechaFin,
+  );
+
+  useEffect(() => {
+    if (!rangoInvertido) {
+      return;
+    }
+
+    toast({
+      variant: "warning",
+      title: "Revisa el rango de fechas",
+      description:
+        "La fecha de inicio no puede ser posterior a la fecha de fin.",
+    });
+  }, [rangoInvertido, toast]);
+
   const viajesFiltrados = useMemo(() => {
     return items
       .filter(
         (viaje) =>
-          (!filtroFecha || viaje.fecha === filtroFecha) &&
+          (rangoInvertido ||
+            (!filtroFechaInicio || viaje.fecha >= filtroFechaInicio) &&
+              (!filtroFechaFin || viaje.fecha <= filtroFechaFin)) &&
           (!filtroOperador || viaje.operador_id === filtroOperador) &&
           (!filtroUnidad || viaje.unidad_id === filtroUnidad),
       )
       .sort(compararViajes);
-  }, [items, filtroFecha, filtroOperador, filtroUnidad]);
+  }, [
+    items,
+    rangoInvertido,
+    filtroFechaInicio,
+    filtroFechaFin,
+    filtroOperador,
+    filtroUnidad,
+  ]);
 
   const totalPaginas = Math.max(
     1,
@@ -119,7 +148,8 @@ export function ViajesClient({
   }
 
   function limpiarFiltros() {
-    setFiltroFecha("");
+    setFiltroFechaInicio("");
+    setFiltroFechaFin("");
     setFiltroOperador("");
     setFiltroUnidad("");
     setPagina(1);
@@ -183,12 +213,23 @@ export function ViajesClient({
 
           <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-end">
             <Input
-              label="Fecha"
+              label="Fecha inicio"
               type="date"
               autoComplete="off"
-              value={filtroFecha}
+              value={filtroFechaInicio}
               onChange={(event) => {
-                setFiltroFecha(event.target.value);
+                setFiltroFechaInicio(event.target.value);
+                setPagina(1);
+              }}
+              containerClassName="w-full md:min-w-40 md:flex-1"
+            />
+            <Input
+              label="Fecha fin"
+              type="date"
+              autoComplete="off"
+              value={filtroFechaFin}
+              onChange={(event) => {
+                setFiltroFechaFin(event.target.value);
                 setPagina(1);
               }}
               containerClassName="w-full md:min-w-40 md:flex-1"
