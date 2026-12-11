@@ -3,7 +3,9 @@
 import { useState } from "react";
 
 import {
+  Button,
   Card,
+  Input,
   Pagination,
   Table,
   TableBody,
@@ -14,7 +16,10 @@ import {
 } from "@/components/ui";
 
 import { formatearKilometros, formatearNumero } from "../lib/formato";
-import type { EstadisticaKilometrosFila } from "../types";
+import type {
+  EstadisticaKilometrosFila,
+  EstadisticasRangoFechas,
+} from "../types";
 
 const FILAS_POR_PAGINA = 5;
 
@@ -25,6 +30,9 @@ type TablaKilometrosProps = {
   filas: EstadisticaKilometrosFila[];
   formatearEtiqueta: (etiqueta: string) => string;
   mensajeVacio: string;
+  filtros: EstadisticasRangoFechas;
+  onCambiarFecha: (campo: "inicio" | "fin", valor: string) => void;
+  onLimpiarFiltros: () => void;
 };
 
 export function TablaKilometros({
@@ -34,6 +42,9 @@ export function TablaKilometros({
   filas,
   formatearEtiqueta,
   mensajeVacio,
+  filtros,
+  onCambiarFecha,
+  onLimpiarFiltros,
 }: TablaKilometrosProps) {
   const [pagina, setPagina] = useState(1);
 
@@ -50,6 +61,33 @@ export function TablaKilometros({
           {titulo}
         </h3>
         <p className="text-sm text-slate-500 dark:text-slate-400">{descripcion}</p>
+      </div>
+
+      <div className="mt-4 flex flex-col gap-3 md:flex-row md:flex-wrap md:items-end">
+        <Input
+          label="Fecha inicio"
+          type="date"
+          autoComplete="off"
+          value={filtros.inicio ?? ""}
+          onChange={(event) => onCambiarFecha("inicio", event.target.value)}
+          containerClassName="w-full md:min-w-40 md:flex-1"
+        />
+        <Input
+          label="Fecha fin"
+          type="date"
+          autoComplete="off"
+          value={filtros.fin ?? ""}
+          onChange={(event) => onCambiarFecha("fin", event.target.value)}
+          containerClassName="w-full md:min-w-40 md:flex-1"
+        />
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onLimpiarFiltros}
+          className="w-full md:w-auto"
+        >
+          Limpiar filtros
+        </Button>
       </div>
 
       <div className="mt-4">
