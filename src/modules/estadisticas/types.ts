@@ -17,6 +17,16 @@ export type EstadisticaKilometrosFila = {
   km: number;
 };
 
+export type EstadisticasRangoFechas = {
+  inicio: string | null;
+  fin: string | null;
+};
+
+export type EstadisticasFiltrosKm = {
+  operador: EstadisticasRangoFechas;
+  unidad: EstadisticasRangoFechas;
+};
+
 export type EstadisticasPayload = {
   kpis: EstadisticasKpis;
   viajes_por_destino: EstadisticaFila[];
@@ -35,5 +45,6 @@ export type EstadisticasActionResult = {
 
 export type EstadisticasCache = {
   guardadoEn: number;
+  filtros: EstadisticasFiltrosKm;
   payload: EstadisticasPayload;
 };

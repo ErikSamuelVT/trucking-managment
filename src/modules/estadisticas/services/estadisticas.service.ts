@@ -2,9 +2,11 @@ import "server-only";
 
 import { createSupabaseSessionClient } from "@/lib/supabase/server";
 
+import { normalizarFiltrosKm } from "../lib/filtros";
 import type {
   EstadisticaFila,
   EstadisticaKilometrosFila,
+  EstadisticasFiltrosKm,
   EstadisticasKpis,
   EstadisticasPayload,
 } from "../types";
@@ -80,10 +82,18 @@ function normalizarKpis(valor: unknown): EstadisticasKpis {
   };
 }
 
-export async function obtenerEstadisticas(): Promise<EstadisticasPayload> {
+export async function obtenerEstadisticas(
+  filtros?: EstadisticasFiltrosKm,
+): Promise<EstadisticasPayload> {
   const supabase = await createSupabaseSessionClient();
+  const filtrosNormalizados = normalizarFiltrosKm(filtros);
 
-  const { data, error } = await supabase.rpc("fn_estadisticas");
+  const { data, error } = await supabase.rpc("fn_estadisticas", {
+    p_km_operador_inicio: filtrosNormalizados.operador.inicio,
+    p_km_operador_fin: filtrosNormalizados.operador.fin,
+    p_km_unidad_inicio: filtrosNormalizados.unidad.inicio,
+    p_km_unidad_fin: filtrosNormalizados.unidad.fin,
+  });
 
   if (error) {
     throw new Error(

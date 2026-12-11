@@ -915,7 +915,7 @@ La sección Nóminas hereda la plantilla maestra de los módulos anteriores:
 
 ## 1. Descripción
 
-Permite visualizar las estadísticas generales y métricas consolidadas de cada sección del sistema mediante tarjetas de resumen y tablas analíticas detalladas. Los indicadores se calculan dinámicamente al momento mediante una función RPC; no existe tabla de snapshot ni se persisten resúmenes estáticos. Además de los desgloses de viajes, incluye dos tablas de kilómetros recorridos (por operador y por unidad) calculadas a partir de `destinos.km`. El cliente conserva el último resultado en caché local para acelerar visitas posteriores.
+Permite visualizar las estadísticas generales y métricas consolidadas de cada sección del sistema mediante tarjetas de resumen y tablas analíticas detalladas. Los indicadores se calculan dinámicamente al momento mediante una función RPC; no existe tabla de snapshot ni se persisten resúmenes estáticos. Además de los desgloses de viajes, incluye dos tablas de kilómetros recorridos (por operador y por unidad) calculadas a partir de `destinos.km`, con un rango de fechas independiente por tabla. El cliente conserva el último resultado en caché local para acelerar visitas posteriores.
 
 ## 2. Requisitos Funcionales (RF)
 
@@ -940,7 +940,9 @@ Permite visualizar las estadísticas generales y métricas consolidadas de cada 
   - Cada tabla muestra las columnas `#`, `Operador` o `Unidad`, `Viajes` y `Km recorridos`, ordenadas de mayor a menor kilometraje.
   - Los kilómetros se obtienen de `destinos.km`; `bitacora_viajes` no almacena un snapshot de kilómetros. Si el destino ya no existe en el catálogo, sus viajes aportan `0 km`.
   - Incluyen todos los operadores y unidades con viajes en la bitácora, aunque ya no existan en sus catálogos.
-  - No aplican filtros de fecha: abarcan el histórico completo.
+  - Cada tabla permite un rango de fechas independiente mediante `Fecha inicio` y `Fecha fin`, además de su propio botón `Limpiar filtros`.
+  - Sin fechas seleccionadas, cada tabla abarca el histórico completo. Con un rango activo, la columna `Viajes` y los kilómetros corresponden únicamente a los viajes dentro de ese rango.
+  - Las fechas filtran exclusivamente las dos tablas de kilómetros; los KPIs y las cuatro tablas de viajes conservan el histórico completo.
 
 ## 3. Estructura de Datos y Métricas (KPI Cards)
 
@@ -1024,11 +1026,11 @@ Las etiquetas se guardan normalizadas en minúsculas y se muestran capitalizadas
 - **RN-7.4 (Independencia histórica):** Los desgloses usan los snapshots de operador, unidad, destino y tiros almacenados en `bitacora_viajes`, por lo que incluyen registros de catálogos eliminados.
 - **RN-7.5 (KPIs de catálogos):** `total_destinos`, `total_operadores` y `total_unidades` cuentan los registros vigentes de cada catálogo. `total_viajes` cuenta todos los registros de la bitácora.
 - **RN-7.6 (Capitalización visual):** Operadores y destinos se muestran con inicial mayúscula por palabra aunque los snapshots estén en minúsculas. Las placas de unidad se muestran en mayúsculas (ej. `63AV3E`) sin alterar la normalización interna. Los números de tiros se muestran tal cual.
-- **RN-7.7 (Caché local):** El último resultado se guarda en `localStorage` con vigencia de 5 minutos. Una caché vigente se muestra sin recargar; una caché expirada se muestra de inmediato y se refresca en segundo plano. El botón `Actualizar`, un cambio en Realtime o un error invalidan la caché.
+- **RN-7.7 (Caché local):** El último resultado se guarda en `localStorage` bajo la clave versionada `tc:estadisticas:v4`, incluyendo la combinación de fechas de kilómetros utilizada, con vigencia de 5 minutos. Una caché vigente cuyos filtros coinciden se muestra sin recargar; una caché expirada se muestra de inmediato y se refresca en segundo plano. Solo se conserva la última combinación consultada. El botón `Actualizar`, un cambio en Realtime o un error invalidan la caché.
 - **RN-7.8 (Carga inicial):** La primera visita sin caché muestra un *skeleton* de carga. Mientras se actualiza con datos ya visibles, el botón `Actualizar` indica el estado de carga sin ocultar la información.
 - **RN-7.9 (Realtime):** Con la sección abierta se escuchan `bitacora_viajes`, `operadores`, `unidades` y `destinos` en un solo canal; los eventos se agrupan con *debounce* de 500 ms y se reconecta con backoff.
-- **RN-7.10 (Paginación):** Cada tabla muestra 5 filas por página con controles de paginación en cliente. Las filas se alinean arriba y conservan una altura mínima estable de la tabla aunque la página tenga menos de 5 registros; el espacio vacío queda debajo de las filas visibles y el paginador no se desplaza.
-- **RN-7.11 (Sin filtros):** Los KPIs y desgloses abarcan todo el histórico; no hay filtro de fechas.
+- **RN-7.10 (Paginación):** Cada tabla muestra 5 filas por página con controles de paginación en cliente. Las filas se alinean arriba y conservan una altura mínima estable de la tabla aunque la página tenga menos de 5 registros; el espacio vacío queda debajo de las filas visibles y el paginador no se desplaza. En las tablas de kilómetros, cambiar o limpiar el rango de fechas de una tabla regresa únicamente esa tabla a la página 1.
+- **RN-7.11 (Filtros de fecha en kilómetros):** Las tablas `Kilómetros por operador` y `Kilómetros por unidad` aceptan un rango de fechas independiente sobre `bitacora_viajes.fecha`. El rango es inclusivo (`fecha >= Fecha inicio` y `fecha <= Fecha fin`), se puede usar solo `Fecha inicio`, solo `Fecha fin` o ambos límites, y un límite vacío no restringe resultados. Si en una tabla `Fecha inicio` es posterior a `Fecha fin`, se muestra una notificación de advertencia y se ignora únicamente el rango de esa tabla, sin afectar el rango de la otra. Estos filtros no alteran los KPIs ni las cuatro tablas de viajes, que permanecen históricos.
 - **RN-7.12 (Sin gráficas):** La sección muestra únicamente tarjetas de KPIs y tablas analíticas.
 - **RN-7.13 (Subconjunto de tiros):** La tabla `Viajes por Número de Tiros` excluye los viajes sin tiros y calcula sus porcentajes sobre el total de viajes con tiros. Los KPIs y las demás tablas siguen usando el total general.
 - **RN-7.14 (Placas en mayúsculas):** La tabla `Viajes por Unidad` muestra la placa en mayúsculas solo para presentación; el valor almacenado permanece normalizado en minúsculas.
@@ -1037,7 +1039,7 @@ Las etiquetas se guardan normalizadas en minúsculas y se muestran capitalizadas
 - **RN-7.17 (Redondeo de kilómetros):** El kilometraje de cada destino se redondea a entero antes de multiplicarse por el número de viajes (ej. `round(110.5)` por `2` viajes = `222 km`). El resultado acumulado es un entero.
 - **RN-7.18 (Columnas y orden de kilómetros):** Ambas tablas usan las columnas `#`, `Operador` o `Unidad`, `Viajes` y `Km recorridos`, ordenadas de mayor a menor kilometraje. En caso de empate se ordena alfabéticamente por nombre o placa.
 - **RN-7.19 (Formato de kilómetros):** El kilometraje se muestra con separador de miles y la unidad `km` (ej. `1,500 km`). Los operadores se capitalizan y las placas se muestran en mayúsculas.
-- **RN-7.20 (Histórico y catálogos independientes):** Ambas tablas abarcan todo el histórico de `bitacora_viajes`, sin filtro de fechas, e incluyen operadores y unidades con viajes aunque hayan sido eliminados de sus catálogos.
+- **RN-7.20 (Histórico por defecto y catálogos independientes):** Sin fechas seleccionadas, ambas tablas abarcan todo el histórico de `bitacora_viajes` e incluyen operadores y unidades con viajes aunque hayan sido eliminados de sus catálogos. Al activar un rango, la tabla correspondiente se limita a los viajes de ese periodo y la columna `Viajes` cuenta solo esos viajes.
 
 ## 6. Interfaz y comportamiento responsive
 
@@ -1046,7 +1048,9 @@ Las etiquetas se guardan normalizadas en minúsculas y se muestran capitalizadas
 - **KPIs:** cuadrícula de una columna en móvil, dos en tablet (`sm`) y cuatro en escritorio (`xl`).
 - **Tablas:** una columna en móvil y dos en escritorio (`xl`). Las tablas se ajustan al ancho disponible sin desbordamiento horizontal; la columna `#` se oculta en móvil.
 - **Sección de kilómetros:** debajo de las cuatro tablas de viajes, con el subtítulo `Kilómetros recorridos` y sus dos tablas en una cuadrícula propia de una columna en móvil y dos en escritorio (`xl`).
-- **Paginación:** máximo 5 registros por página; el número de página activo se muestra solo como texto, sin fondo azul.
+- **Filtros de kilómetros:** cada tarjeta de kilómetros incluye su propia fila con `Fecha inicio`, `Fecha fin` y `Limpiar filtros`, con variante `outline`. En móvil los controles se apilan al 100% del ancho; desde `md` se alinean horizontalmente dentro de la tarjeta y permiten salto de línea si el ancho no alcanza. Los filtros son independientes entre las dos tablas y se conservan los estilos de modo claro/oscuro.
+- **Estado filtrado:** si una tabla no tiene viajes en su rango, conserva cabecera, altura mínima y paginador, y muestra un mensaje indicando que no hay viajes en el rango seleccionado.
+- **Paginación:** máximo 5 registros por página; el número de página activo se muestra solo como texto, sin fondo azul. Cambiar o limpiar el rango de una tabla la regresa a la página 1 sin alterar la página de la otra.
 - **Altura estable en todas las tablas:** las filas se alinean arriba y la tabla conserva una altura mínima aunque la página muestre menos de 5 registros; el espacio restante queda debajo de las filas y el paginador mantiene su posición.
 - **Estados:** skeleton en la primera carga; tarjeta de error con botón `Reintentar` si falla y no hay datos; los datos en caché se mantienen visibles durante los refrescos.
 - **Estilos:** tarjetas limpias, tipografía y botones sólidos consistentes con el resto de la aplicación.
@@ -1124,3 +1128,25 @@ Las etiquetas se guardan normalizadas en minúsculas y se muestran capitalizadas
 - **Cuando** se calculan las tablas de kilómetros
 - **Entonces** el operador o la unidad sigue apareciendo con todos sus viajes
 - **Y** los viajes a ese destino aportan `0 km` al total
+
+### Escenario 12: Filtro independiente por rango de fechas en kilómetros
+
+- **Dado** que el usuario está en la sección `Kilómetros recorridos`
+- **Cuando** selecciona `Fecha inicio` y `Fecha fin` en la tarjeta `Kilómetros por operador`
+- **Entonces** solo esa tabla muestra los viajes del periodo inclusivo seleccionado
+- **Y** la columna `Viajes` cuenta únicamente los viajes del rango
+- **Y** los kilómetros se recalculan solo con esos viajes
+- **Y** la tabla `Kilómetros por unidad` conserva su propio rango o su histórico si no tiene fechas
+- **Y** los KPIs y las cuatro tablas de viajes permanecen históricos
+- **Y** la tabla filtrada regresa a la página 1 al cambiar el rango
+
+### Escenario 13: Rango invertido o vacío en kilómetros
+
+- **Dado** que el usuario establece una `Fecha inicio` posterior a la `Fecha fin` en una tarjeta de kilómetros
+- **Cuando** el sistema procesa el filtro
+- **Entonces** muestra una notificación de advertencia
+- **Y** ignora únicamente el rango de fechas de esa tabla
+- **Y** la otra tabla conserva su propio filtro
+- **Cuando** el usuario pulsa `Limpiar filtros` en una tarjeta
+- **Entonces** se vacían las fechas de esa tabla y vuelve a mostrar su histórico completo desde la página 1
+- **Y** la otra tabla no se modifica

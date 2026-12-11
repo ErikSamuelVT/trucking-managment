@@ -1,14 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button, Card, useToast } from "@/components/ui";
 
 import { obtenerEstadisticasAction } from "../actions/estadisticas.actions";
 import { useEstadisticasRealtime } from "../hooks/use-estadisticas-realtime";
 import { CACHE_TTL_MS, guardarCache, leerCache, limpiarCache } from "../lib/cache";
+import {
+  FILTROS_KM_VACIOS,
+  hayFiltroKm,
+  normalizarFiltrosKm,
+  rangoInvertido,
+} from "../lib/filtros";
 import { capitalizar } from "../lib/formato";
-import type { EstadisticasPayload } from "../types";
+import type {
+  EstadisticasFiltrosKm,
+  EstadisticasPayload,
+} from "../types";
 import { EstadisticasSkeleton } from "./estadisticas-skeleton";
 import { KpiCards } from "./kpi-cards";
 import { TablaEstadistica } from "./tabla-estadistica";
@@ -21,13 +30,32 @@ type CargarOpciones = {
 export function EstadisticasClient() {
   const { toast } = useToast();
   const [datos, setDatos] = useState<EstadisticasPayload | null>(null);
+  const [filtros, setFiltros] =
+    useState<EstadisticasFiltrosKm>(FILTROS_KM_VACIOS);
   const [cargando, setCargando] = useState(true);
   const [actualizando, setActualizando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const solicitudRef = useRef(0);
+  const datosRef = useRef<EstadisticasPayload | null>(null);
+  const filtrosRef = useRef<EstadisticasFiltrosKm>(FILTROS_KM_VACIOS);
+
+  const filtrosEfectivos = useMemo(
+    () => normalizarFiltrosKm(filtros),
+    [filtros],
+  );
+
+  useEffect(() => {
+    filtrosRef.current = filtrosEfectivos;
+  }, [filtrosEfectivos]);
+
+  const operadorInvertido = rangoInvertido(filtros.operador);
+  const unidadInvertido = rangoInvertido(filtros.unidad);
 
   const cargar = useCallback(
-    async ({ silencioso = false }: CargarOpciones = {}): Promise<boolean> => {
+    async (
+      filtrosSolicitud: EstadisticasFiltrosKm,
+      { silencioso = false }: CargarOpciones = {},
+    ): Promise<boolean> => {
       const solicitud = ++solicitudRef.current;
 
       if (silencioso) {
@@ -37,7 +65,7 @@ export function EstadisticasClient() {
       }
 
       try {
-        const result = await obtenerEstadisticasAction();
+        const result = await obtenerEstadisticasAction(filtrosSolicitud);
 
         if (solicitud !== solicitudRef.current) {
           return false;
@@ -49,8 +77,9 @@ export function EstadisticasClient() {
         }
 
         setDatos(result.payload);
+        datosRef.current = result.payload;
         setError(null);
-        guardarCache(result.payload);
+        guardarCache(result.payload, filtrosSolicitud);
 
         return true;
       } catch (caught) {
@@ -75,36 +104,87 @@ export function EstadisticasClient() {
   useEffect(() => {
     let cancelado = false;
 
-    async function iniciar() {
-      const cache = leerCache();
+    // Invalida cualquier solicitud anterior al cambiar de rango o al reutilizar
+    // una caché, para que una respuesta tardía no pise los datos vigentes.
+    solicitudRef.current += 1;
 
-      if (cancelado) {
-        return;
-      }
+    const cache = leerCache(filtrosEfectivos);
 
-      if (cache) {
-        setDatos(cache.payload);
-        setCargando(false);
-
-        if (Date.now() - cache.guardadoEn < CACHE_TTL_MS) {
+    if (cache) {
+      // La caché solo puede leerse en el cliente; se aplica en el siguiente
+      // microtask para no encadenar renders sincrónicos dentro del efecto.
+      queueMicrotask(() => {
+        if (cancelado) {
           return;
         }
+
+        setDatos(cache.payload);
+        datosRef.current = cache.payload;
+        setCargando(false);
+        setActualizando(false);
+        setError(null);
+      });
+
+      if (Date.now() - cache.guardadoEn < CACHE_TTL_MS) {
+        return () => {
+          cancelado = true;
+        };
       }
 
-      await cargar({ silencioso: Boolean(cache) });
+      void cargar(filtrosEfectivos, { silencioso: true });
+
+      return () => {
+        cancelado = true;
+      };
     }
 
-    void iniciar();
+    const hayDatos = datosRef.current !== null;
+
+    void cargar(filtrosEfectivos, { silencioso: hayDatos }).then((ok) => {
+      if (!ok && hayDatos) {
+        toast({
+          variant: "error",
+          title: "No se pudieron actualizar las estadísticas",
+          description: "Revisa tu conexión e intenta de nuevo.",
+        });
+      }
+    });
 
     return () => {
       cancelado = true;
     };
-  }, [cargar]);
+  }, [cargar, filtrosEfectivos, toast]);
+
+  useEffect(() => {
+    if (!operadorInvertido) {
+      return;
+    }
+
+    toast({
+      variant: "warning",
+      title: "Revisa el rango de fechas",
+      description:
+        "En Kilómetros por operador, la fecha de inicio no puede ser posterior a la fecha de fin. Se ignorará ese rango.",
+    });
+  }, [operadorInvertido, toast]);
+
+  useEffect(() => {
+    if (!unidadInvertido) {
+      return;
+    }
+
+    toast({
+      variant: "warning",
+      title: "Revisa el rango de fechas",
+      description:
+        "En Kilómetros por unidad, la fecha de inicio no puede ser posterior a la fecha de fin. Se ignorará ese rango.",
+    });
+  }, [unidadInvertido, toast]);
 
   const refrescarPorRealtime = useCallback(() => {
     limpiarCache();
 
-    void cargar({ silencioso: true }).then((ok) => {
+    void cargar(filtrosRef.current, { silencioso: true }).then((ok) => {
       if (!ok) {
         toast({
           variant: "error",
@@ -122,7 +202,7 @@ export function EstadisticasClient() {
 
   async function actualizar() {
     limpiarCache();
-    const ok = await cargar({ silencioso: true });
+    const ok = await cargar(filtrosRef.current, { silencioso: true });
 
     toast(
       ok
@@ -138,6 +218,30 @@ export function EstadisticasClient() {
           },
     );
   }
+
+  function cambiarFecha(
+    tabla: keyof EstadisticasFiltrosKm,
+    campo: "inicio" | "fin",
+    valor: string,
+  ) {
+    setFiltros((current) => ({
+      ...current,
+      [tabla]: {
+        ...current[tabla],
+        [campo]: valor === "" ? null : valor,
+      },
+    }));
+  }
+
+  function limpiarFiltros(tabla: keyof EstadisticasFiltrosKm) {
+    setFiltros((current) => ({
+      ...current,
+      [tabla]: { inicio: null, fin: null },
+    }));
+  }
+
+  const hayFiltroOperador = hayFiltroKm(filtrosEfectivos.operador);
+  const hayFiltroUnidad = hayFiltroKm(filtrosEfectivos.unidad);
 
   return (
     <div className="flex flex-col gap-5">
@@ -234,28 +338,53 @@ export function EstadisticasClient() {
                 Kilómetros recorridos
               </h3>
               <p className="text-sm text-slate-500 dark:text-slate-400">
-                Kilometraje histórico acumulado por cada operador y unidad.
+                Kilometraje acumulado por operador y unidad. Cada tabla tiene su
+                propio rango de fechas; sin fechas se muestra el histórico.
               </p>
             </div>
 
             <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
               <TablaKilometros
+                key={`km-operador-${filtros.operador.inicio ?? "vacio"}-${
+                  filtros.operador.fin ?? "vacio"
+                }`}
                 titulo="Kilómetros por operador"
-                descripcion="Kilometraje acumulado por cada operador en todos sus viajes."
+                descripcion="Kilometraje acumulado por cada operador en sus viajes."
                 columna="Operador"
                 filas={datos.kilometros_por_operador}
                 formatearEtiqueta={capitalizar}
-                mensajeVacio="Sin viajes registrados en la bitácora."
+                mensajeVacio={
+                  hayFiltroOperador
+                    ? "Sin viajes en el rango seleccionado."
+                    : "Sin viajes registrados en la bitácora."
+                }
+                filtros={filtros.operador}
+                onCambiarFecha={(campo, valor) =>
+                  cambiarFecha("operador", campo, valor)
+                }
+                onLimpiarFiltros={() => limpiarFiltros("operador")}
               />
               <TablaKilometros
+                key={`km-unidad-${filtros.unidad.inicio ?? "vacio"}-${
+                  filtros.unidad.fin ?? "vacio"
+                }`}
                 titulo="Kilómetros por unidad"
-                descripcion="Kilometraje acumulado por cada unidad en todos sus viajes."
+                descripcion="Kilometraje acumulado por cada unidad en sus viajes."
                 columna="Unidad"
                 filas={datos.kilometros_por_unidad}
                 formatearEtiqueta={(etiqueta) =>
                   etiqueta.toLocaleUpperCase("es")
                 }
-                mensajeVacio="Sin viajes registrados en la bitácora."
+                mensajeVacio={
+                  hayFiltroUnidad
+                    ? "Sin viajes en el rango seleccionado."
+                    : "Sin viajes registrados en la bitácora."
+                }
+                filtros={filtros.unidad}
+                onCambiarFecha={(campo, valor) =>
+                  cambiarFecha("unidad", campo, valor)
+                }
+                onLimpiarFiltros={() => limpiarFiltros("unidad")}
               />
             </div>
           </section>

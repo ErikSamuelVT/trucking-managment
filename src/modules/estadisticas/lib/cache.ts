@@ -1,10 +1,12 @@
 import type {
   EstadisticaFila,
   EstadisticasCache,
+  EstadisticasFiltrosKm,
   EstadisticasPayload,
 } from "../types";
+import { filtrosKmIguales, normalizarFiltrosKm } from "./filtros";
 
-export const CACHE_KEY = "tc:estadisticas:v3";
+export const CACHE_KEY = "tc:estadisticas:v4";
 export const CACHE_TTL_MS = 5 * 60 * 1000;
 
 function esFila(valor: unknown): valor is EstadisticaFila {
@@ -43,6 +45,29 @@ function esListaKm(valor: unknown): boolean {
   return Array.isArray(valor) && valor.every(esFilaKm);
 }
 
+function esRangoFechas(valor: unknown): boolean {
+  if (typeof valor !== "object" || valor === null) {
+    return false;
+  }
+
+  const rango = valor as Record<string, unknown>;
+
+  return (
+    (rango.inicio === null || typeof rango.inicio === "string") &&
+    (rango.fin === null || typeof rango.fin === "string")
+  );
+}
+
+function esFiltrosKm(valor: unknown): valor is EstadisticasFiltrosKm {
+  if (typeof valor !== "object" || valor === null) {
+    return false;
+  }
+
+  const filtros = valor as Record<string, unknown>;
+
+  return esRangoFechas(filtros.operador) && esRangoFechas(filtros.unidad);
+}
+
 function esPayload(valor: unknown): valor is EstadisticasPayload {
   if (typeof valor !== "object" || valor === null) {
     return false;
@@ -70,7 +95,9 @@ function esPayload(valor: unknown): valor is EstadisticasPayload {
   );
 }
 
-export function leerCache(): EstadisticasCache | null {
+export function leerCache(
+  filtros: EstadisticasFiltrosKm,
+): EstadisticasCache | null {
   if (typeof window === "undefined") {
     return null;
   }
@@ -86,6 +113,8 @@ export function leerCache(): EstadisticasCache | null {
 
     if (
       typeof entrada.guardadoEn !== "number" ||
+      !esFiltrosKm(entrada.filtros) ||
+      !filtrosKmIguales(entrada.filtros, normalizarFiltrosKm(filtros)) ||
       !esPayload(entrada.payload)
     ) {
       return null;
@@ -93,6 +122,7 @@ export function leerCache(): EstadisticasCache | null {
 
     return {
       guardadoEn: entrada.guardadoEn,
+      filtros: entrada.filtros,
       payload: entrada.payload,
     };
   } catch {
@@ -100,13 +130,17 @@ export function leerCache(): EstadisticasCache | null {
   }
 }
 
-export function guardarCache(payload: EstadisticasPayload): void {
+export function guardarCache(
+  payload: EstadisticasPayload,
+  filtros: EstadisticasFiltrosKm,
+): void {
   if (typeof window === "undefined") {
     return;
   }
 
   const entrada: EstadisticasCache = {
     guardadoEn: Date.now(),
+    filtros: normalizarFiltrosKm(filtros),
     payload,
   };
 

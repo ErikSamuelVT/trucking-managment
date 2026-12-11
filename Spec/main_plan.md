@@ -173,6 +173,7 @@ trucking-managment/
 | `0017_estadisticas_rpc.sql` | función `fn_estadisticas` con KPIs y cuatro desgloses dinámicos, sin persistencia | 0006 |
 | `0018_estadisticas_tiros_rpc.sql` | ajusta `fn_estadisticas` para excluir viajes sin tiros y recalcular sus porcentajes sobre el subconjunto | 0017 |
 | `0019_estadisticas_km_rpc.sql` | amplía `fn_estadisticas` con kilómetros por operador y por unidad usando `destinos.km`, sin persistencia | 0018 |
+| `0020_estadisticas_km_filtro_rpc.sql` | agrega parámetros opcionales de fecha a `fn_estadisticas` para filtrar solo los kilómetros por operador y por unidad, sin persistencia | 0019 |
 
 Los catálogos (`operadores`, `unidades`, `destinos`) no dependen entre sí y pueden crearse en paralelo. `bitacora_viajes` guarda snapshots de texto de los tres catálogos y no tiene llaves foráneas hacia ellos; `cuentas` es independiente de todo el resto del modelo.
 
@@ -424,7 +425,9 @@ Total de viajes: 5
 
 ### 8.1 Cálculo y datos
 
-- Función `fn_estadisticas()` en `0017_estadisticas_rpc.sql`, ajustada por `0018_estadisticas_tiros_rpc.sql` y ampliada por `0019_estadisticas_km_rpc.sql`; `stable` y `security invoker` para respetar la RLS.
+- Función `fn_estadisticas(p_km_operador_inicio date, p_km_operador_fin date, p_km_unidad_inicio date, p_km_unidad_fin date)` en `0020_estadisticas_km_filtro_rpc.sql`, con los cuatro parámetros opcionales (`default null`); `stable` y `security invoker` para respetar la RLS.
+- La migración retira la firma anterior sin parámetros, crea la nueva firma y conserva los `GRANT EXECUTE` para `authenticated`.
+- Los parámetros se aplican únicamente en los CTE de kilómetros por operador y por unidad mediante comparaciones inclusivas contra `bitacora_viajes.fecha`; los KPIs y los desgloses de viajes permanecen históricos.
 - Devuelve un `jsonb` con:
   - KPIs: `total_viajes` (bitácora), `total_destinos`, `total_operadores` y `total_unidades` (catálogos vigentes).
   - `viajes_por_destino`, `viajes_por_operador`, `viajes_por_unidad` y `viajes_por_tiros`.
@@ -437,13 +440,14 @@ Total de viajes: 5
 - Si el destino ya no existe en el catálogo, el viaje cuenta en `viajes` pero aporta `0 km`.
 - El km de cada destino se redondea a entero antes de sumarse (`round(km)`), de modo que el total acumulado es entero.
 - Las tablas de kilómetros se ordenan por `km desc` y, en empate, por `etiqueta asc`.
+- En las tablas de kilómetros, un parámetro vacío no restringe; si `inicio > fin`, la acción envía `null` para ese par de fechas y la interfaz muestra una advertencia, sin afectar a la otra tabla.
 - No existe tabla de snapshot ni se persisten resúmenes.
 
 ### 8.2 Caché y actualización
 
-- Caché en `localStorage` bajo `tc:estadisticas:v3` con vigencia de 5 minutos. La versión `v3` evita reutilizar payloads anteriores sin las tablas de kilómetros; `v2` había incorporado el filtro de tiros.
-- Primera visita: skeleton de carga. Visita con caché: se muestra de inmediato; si expiró, se refresca en segundo plano.
-- Botón `Actualizar` (ancho completo en móvil, a la derecha del título en escritorio) ignora la caché y notifica el resultado.
+- Caché en `localStorage` bajo `tc:estadisticas:v4` con vigencia de 5 minutos. La entrada incluye la combinación de fechas de kilómetros y solo se reutiliza si coincide con la selección actual; se conserva únicamente la última combinación consultada. La versión `v4` evita reutilizar payloads anteriores sin soporte de filtros.
+- Primera visita: skeleton de carga. Visita con caché compatible: se muestra de inmediato; si expiró, se refresca en segundo plano.
+- Botón `Actualizar` (ancho completo en móvil, a la derecha del título en escritorio) ignora la caché, usa los rangos activos y notifica el resultado.
 - Realtime en un solo canal sobre `bitacora_viajes`, `operadores`, `unidades` y `destinos`, con *debounce* de 500 ms y reconexión con backoff.
 - Cualquier evento de Realtime o actualización manual invalida la caché antes de recalcular.
 
@@ -457,9 +461,12 @@ Total de viajes: 5
 - La tabla de tiros solo muestra viajes con tiros; si no hay, muestra `Sin viajes con tiros registrados.`
 - Sección separada `Kilómetros recorridos` debajo de las cuatro tablas, con `Kilómetros por operador` y `Kilómetros por unidad` en una cuadrícula de 1 columna en móvil y 2 en `xl`.
 - Las tablas de kilómetros usan las columnas `#`, `Operador`/`Unidad`, `Viajes` y `Km recorridos`, con 5 filas por página y la misma altura mínima estable del contenedor.
+- Cada tarjeta de kilómetros incluye su propia fila de filtros con `Fecha inicio`, `Fecha fin` y botón `Limpiar filtros` (`outline`). Los controles se apilan al 100% en móvil y se alinean horizontalmente desde `md`, con salto de línea si el ancho no alcanza.
+- Los rangos son independientes por tabla; cambiar o limpiar uno regresa solo esa tabla a la página 1 y muestra una advertencia si el rango está invertido.
+- La columna `Viajes` y los kilómetros de cada tabla respetan su rango activo; sin fechas, muestran el histórico completo.
+- Si una tabla filtrada no tiene viajes, conserva cabecera, altura y paginador, y muestra un mensaje de rango sin viajes.
 - El kilometraje se formatea con separador de miles y sufijo `km` (`formatearKilometros`); los operadores se capitalizan y las placas se muestran en mayúsculas.
-- Sin filtros de fecha ni gráficas.
-- Título oculto en móvil y botones con los estilos sólidos de la plantilla maestra.
+- Sin gráficas. Título oculto en móvil y botones con los estilos sólidos de la plantilla maestra.
 
 ---
 
@@ -472,7 +479,7 @@ Total de viajes: 5
 | **2. Catálogos** | Operadores, Unidades y Destinos: CRUD, validaciones, borrado real de los tres catálogos, Realtime, responsive | 1 | Gherkin de Módulos 2, 3 y 4 |
 | **3. Bitácora** | CRUD, selects dinámicos, campo condicional de tiros, snapshots históricos, filtros por rango de fechas/operador/unidad, Realtime | 2 | Escenarios 1–6 del Módulo 5 |
 | **4. Nóminas** | RPC de resumen, tarifas A/B, plantilla de texto, copiado, limpieza, validación de fechas, Realtime | 3 | Escenarios 1–8 del Módulo 6 |
-| **5. Estadísticas** | RPC dinámica, caché local, KPIs, cuatro tablas de viajes, dos tablas de kilómetros, porcentajes, paginación, Realtime | 3 | Escenarios 1–11 del Módulo 7 |
+| **5. Estadísticas** | RPC dinámica con filtros opcionales de fecha para kilómetros, caché local v4, KPIs, cuatro tablas de viajes, dos tablas de kilómetros con rango independiente, porcentajes, paginación, Realtime | 3 | Escenarios 1–13 del Módulo 7 |
 | **6. Cierre** | E2E Playwright, pruebas negativas de RLS, accesibilidad, despliegue | 1–5 | Suite completa en verde |
 
 **Ruta crítica:** `0 → 1 → 2 → 3 → (4 ∥ 5) → 6`.
@@ -547,7 +554,7 @@ La arquitectura se mantiene dentro de los planes gratuitos con estas condiciones
 - **Catálogos:** alta, consulta, edición, eliminación lógica con confirmación, validaciones de formato y unicidad.
 - **Bitácora:** selects precargados con "Seleccionar opción", campo de tiros condicional, filtros por rango inclusivo de fechas (`Fecha inicio`/`Fecha fin`) combinados con operador y unidad, aviso y omisión del rango cuando está invertido, limpieza completa y paginación estable, edición y eliminación con confirmación.
 - **Nóminas:** estado inicial, generación por rango, tarifas A/B, validación de fechas obligatorias y rango invertido, copiado al portapapeles, limpieza completa de la vista y actualización Realtime con *debounce*.
-- **Estadísticas:** KPIs globales, desgloses con porcentaje de un decimal, filtro de tiros sobre viajes refrigerados, placas en mayúsculas, kilómetros por operador y unidad, paginación, caché local de 5 minutos, botón `Actualizar` y Realtime con *debounce*.
+- **Estadísticas:** KPIs globales, desgloses con porcentaje de un decimal, filtro de tiros sobre viajes refrigerados, placas en mayúsculas, kilómetros por operador y unidad con rango de fechas independiente por tabla, validación de rango invertido, paginación, caché local v4 de 5 minutos, botón `Actualizar` y Realtime con *debounce*.
 - **Tema visual:** modo claro/oscuro en toda la aplicación, preferencia del sistema por defecto, elección manual persistida en `localStorage`, ausencia de destellos al cargar, interruptor accesible en header, menú móvil y autenticación, y cobertura de tablas, filtros, tarjetas, formularios, modales y paginación sin alterar Supabase.
 
 ---
